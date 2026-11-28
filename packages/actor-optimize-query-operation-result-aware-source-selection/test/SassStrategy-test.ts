@@ -31,6 +31,28 @@ async function select(query: string, refine = true, conditions = true, trace = f
   };
 }
 
+describe('summary load', () => {
+  it('records the time of the selection that builds the LCGs of a shape index, and not of the next ones', async() => {
+    const index = join(__dirname, 'fixtures', 'paper', 'index', 'shape-index.ttl');
+    const operation = parse(`${PREFIXES} SELECT * WHERE { ?x foaf:name ?n }`);
+    const strategy = new SassStrategy(index, { refine: true, conditions: true, trace: false });
+    const statistics = async(): Promise<string[]> => {
+      const selection = await strategy.select(operation, analyzed(operation), SOURCES, CONTEXT);
+      return Object.keys((<{ value: { statistics: Record<string, number> }}> selection).value.statistics);
+    };
+    const stages = [
+      's1Solutions',
+      's1Assignments',
+      's2Solutions',
+      's2Assignments',
+      's3Assignments',
+      's3RemovedSolutions',
+    ];
+    await expect(statistics()).resolves.toEqual([ 'summaryLoadMilliseconds', ...stages ]);
+    await expect(statistics()).resolves.toEqual(stages);
+  });
+});
+
 describe('Rewriting', () => {
   it('replaces constants by x_c and splits the variables never in subject position', () => {
     const operation = parse(`${PREFIXES} SELECT * WHERE {

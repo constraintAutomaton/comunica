@@ -66,7 +66,10 @@ The context entries are:
   - the planning time;
   - the number of assignments and of (pattern, source) pairs;
   - the sources of every pattern;
-  - the counters of the strategy (FedUP: `askQueries`, `askErrors`; SASS: the solutions and assignments per stage).
+  - the counters of the strategy (FedUP: `askQueries`, `askErrors`; SASS: the solutions and assignments per stage);
+  - `summaryLoadMilliseconds`, in the record of the selection that loaded the summary (once per process): reading
+    the FedUP summary, or reading a shape index and building its LCGs. The planning time of that selection
+    includes it.
 - `…:trace`, optional, `false` by default: the record also holds `pruning`, what each stage pruned (below).
 
 A summary graph names a source by the source's URL.

@@ -36,6 +36,11 @@ export function loadSummary(path: string): SafePromise<RdfStore> {
   return store;
 }
 
+/** Whether the summary of a file is loaded or being loaded. */
+export function isSummaryLoaded(path: string): boolean {
+  return stores.has(path);
+}
+
 /** A store of N-Quads held in memory, such as the LCGs built from a shape index. */
 export function storeFromNQuads(text: string): RdfStore {
   const store = RdfStore.createDefault();

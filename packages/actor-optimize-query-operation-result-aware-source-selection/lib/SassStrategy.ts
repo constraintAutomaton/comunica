@@ -158,7 +158,10 @@ export class SassStrategy implements ISourceSelectionStrategy {
     _context: IActionContext,
   ): SafePromise<ISourceSelection> {
     const trace = this.options.trace ? new PruningTrace(analysis, sources) : undefined;
+    const fresh = !SassStrategy.summaries.has(this.folder);
+    const began = performance.now();
     const loaded = await this.summary();
+    const loadMilliseconds = performance.now() - began;
     if (isError(loaded)) {
       return loaded;
     }
@@ -167,7 +170,8 @@ export class SassStrategy implements ISourceSelectionStrategy {
     const indexes = sourceIndexes(sources);
     const filters = mandatoryFilters(operation, analysis);
     const variables = this.options.conditions ? rewriting.conditionVariables(filters) : [];
-    const statistics: Record<string, number> = {};
+    // The selection that loads the summary (for a shape index, builds the LCGs) records how long it took.
+    const statistics: Record<string, number> = fresh ? { summaryLoadMilliseconds: loadMilliseconds } : {};
 
     const checker = new ConditionChecker(summary);
     const constants = this.options.conditions ? representations(rewriting, summary, checker) : [];

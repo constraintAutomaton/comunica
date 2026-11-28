@@ -32,7 +32,8 @@ describe('FedUpStrategy', () => {
   it('restricts the asked pattern to the endpoints answering true, keeping one whose ASK query throws', async() => {
     await expect(select(() => Promise.reject(new Error('down')), true)).resolves.toBeResult({
       assignments: [[ 0, 0 ]],
-      statistics: { summarySolutions: 1, askQueries: 3, askErrors: 1 },
+      // The first selection of the file loads the summary, and records how long it took; the next ones do not.
+      statistics: { summaryLoadMilliseconds: expect.any(Number), summarySolutions: 1, askQueries: 3, askErrors: 1 },
       trace: {
         patterns: [ '?x <http://p.org/name> ?n', '?x <http://p.org/knows> <http://b.org/z>' ],
         exhaustivePairs: 6,

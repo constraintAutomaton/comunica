@@ -10,7 +10,7 @@ import { distinctAssignments, sourceIndexes, sourceUrl } from './ISourceSelectio
 import type { Assignment } from './PlanBuilder';
 import type { QueryAnalysis } from './QueryAnalysis';
 import { graphVariable, sparqlTerm, summaryQuery } from './SummaryQuery';
-import { evaluate, loadSummary } from './SummaryStore';
+import { evaluate, isSummaryLoaded, loadSummary } from './SummaryStore';
 import type { IPruningTrace } from './Trace';
 import { PruningTrace } from './Trace';
 
@@ -36,7 +36,10 @@ export class FedUpStrategy implements ISourceSelectionStrategy {
     sources: readonly IQuerySourceWrapper[],
     context: IActionContext,
   ): SafePromise<ISourceSelection> {
+    const fresh = !isSummaryLoaded(this.summaryPath);
+    const began = performance.now();
     const store = await loadSummary(this.summaryPath);
+    const loadMilliseconds = performance.now() - began;
     if (isError(store)) {
       return store;
     }
@@ -58,6 +61,8 @@ export class FedUpStrategy implements ISourceSelectionStrategy {
     return result({
       assignments,
       statistics: {
+        // The selection that loads the summary records how long it took.
+        ...fresh ? { summaryLoadMilliseconds: loadMilliseconds } : {},
         summarySolutions: solutions.length,
         askQueries: [ ...asked.values() ].length * sources.length,
         askErrors: errors,
