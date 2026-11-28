@@ -1,0 +1,207 @@
+{
+  "lcgs": [],
+  "identifiers": {
+    "urn:id:int": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+          "mininclusive": 0,
+          "maxexclusive": 10
+        }
+      }
+    ],
+    "urn:id:dec": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+          "minexclusive": 5,
+          "maxinclusive": 20
+        }
+      }
+    ],
+    "urn:id:big": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+          "mininclusive": 10
+        }
+      }
+    ],
+    "urn:id:str": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "datatype": "http://www.w3.org/2001/XMLSchema#string"
+        }
+      }
+    ],
+    "urn:id:lit": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "nodeKind": "literal"
+        }
+      }
+    ],
+    "urn:id:iri": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "nodeKind": "iri"
+        }
+      }
+    ],
+    "urn:id:nonlit": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "nodeKind": "nonliteral"
+        }
+      }
+    ],
+    "urn:id:bnode": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "nodeKind": "bnode"
+        }
+      }
+    ],
+    "urn:id:values": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "values": [
+            "http://v.org/a",
+            {
+              "value": "x"
+            },
+            {
+              "value": "1",
+              "type": "http://www.w3.org/2001/XMLSchema#boolean"
+            },
+            {
+              "value": "chat",
+              "language": "FR"
+            }
+          ]
+        }
+      }
+    ],
+    "urn:id:stem": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "values": [
+            {
+              "type": "IriStem",
+              "stem": "http://s.org/"
+            }
+          ]
+        }
+      }
+    ],
+    "urn:id:litstem": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "values": [
+            {
+              "type": "LiteralStem",
+              "stem": "ab"
+            }
+          ]
+        }
+      }
+    ],
+    "urn:id:ref": [
+      {
+        "kind": "reference",
+        "shape": "http://ex/A"
+      },
+      {
+        "kind": "value",
+        "value": "\"7\"^^<http://www.w3.org/2001/XMLSchema#int>"
+      }
+    ],
+    "urn:id:date": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "datatype": "http://www.w3.org/2001/XMLSchema#date"
+        }
+      }
+    ],
+    "urn:id:user": [
+      {
+        "kind": "value",
+        "value": "<http://e1.example/user/u1>"
+      }
+    ],
+    "urn:id:upto5": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+          "maxinclusive": 5
+        }
+      }
+    ],
+    "urn:id:from5": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+          "mininclusive": 5
+        }
+      }
+    ]
+  },
+  "regions": [
+    {
+      "iri": "urn:region:user",
+      "shapes": [
+        "http://ex/User"
+      ]
+    },
+    {
+      "iri": "urn:region:admin",
+      "shapes": [
+        "http://ex/User",
+        "http://ex/Admin"
+      ]
+    }
+  ],
+  "entities": {
+    "http://ex/User": [
+      {
+        "prefix": "http://e1.example/user/"
+      }
+    ],
+    "http://ex/Admin": [
+      {
+        "exact": "http://e1.example/user/admin"
+      }
+    ]
+  },
+  "blankShapes": [
+    "http://ex/Blank"
+  ]
+}

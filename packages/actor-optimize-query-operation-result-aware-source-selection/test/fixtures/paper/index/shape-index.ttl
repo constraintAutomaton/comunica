@@ -1,0 +1,10 @@
+@prefix si: <https://shapeIndex.com#> .
+
+<urn:sass:shape-index>
+  a si:ShapeIndex ;
+  si:entry [ a si:Entry ; si:shape <http://example.org/UserShape> ; si:subweb <http://e1.example/sparql> ;
+    si:schema <shapes/e1.shexj> ] ;
+  si:entry [ a si:Entry ; si:shape <http://example.org/HobbyShape> ; si:subweb <http://e2.example/sparql> ;
+    si:schema <shapes/e2.shexj> ] ;
+  si:entry [ a si:Entry ; si:shape <http://example.org/ClubShape> ; si:subweb <http://e2.example/sparql> ;
+    si:schema <shapes/e2.shexj> ] .

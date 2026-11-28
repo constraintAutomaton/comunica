@@ -1,0 +1,16 @@
+PREFIX ex: <http://example.org/>
+PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+PREFIX user: <http://e1.example/user/>
+PREFIX hob: <http://e2.example/hobby/>
+PREFIX club: <http://e2.example/club/>
+ex:HobbyShape [hob:~] AND CLOSED {
+  a [ex:Hobby] ;
+  foaf:name xsd:string ;
+  ex:category ["sport" "game"]
+}
+ex:ClubShape [club:~] AND CLOSED {
+  a [ex:Club] ;
+  ex:practices @ex:HobbyShape ;
+  ex:member @ex:UserShape *
+}

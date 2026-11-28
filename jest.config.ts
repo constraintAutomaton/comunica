@@ -7,6 +7,8 @@ const config: Config.InitialOptions = {
     '/node_modules/',
     'engine-default.js',
     'index.js',
+    // The summary builder (git submodule), tested in its own repository.
+    '/external/',
   ],
   coverageProvider: 'babel',
   coverageThreshold: {
@@ -16,6 +18,11 @@ const config: Config.InitialOptions = {
       lines: 100,
       statements: 100,
     },
+  },
+  // shex-to-summary is an ES module, which jest's CommonJS runtime cannot load: map it to its TypeScript source,
+  // transpiled by ts-jest like the packages.
+  moduleNameMapper: {
+    '^shex_to_summary$': '<rootDir>/external/shex-to-summary/lib/index.ts',
   },
   moduleFileExtensions: [
     'ts',

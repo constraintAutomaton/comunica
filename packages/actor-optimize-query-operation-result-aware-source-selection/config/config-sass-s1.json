@@ -1,0 +1,34 @@
+{
+  "@context": [
+    "https://linkedsoftwaredependencies.org/bundles/npm/@comunica/config-query-sparql/^5.0.0/components/context.jsonld",
+    "https://linkedsoftwaredependencies.org/bundles/npm/@comunica/actor-optimize-query-operation-result-aware-source-selection/^5.0.0/components/context.jsonld"
+  ],
+  "import": [
+    "ccqs:config/config-default.json"
+  ],
+  "@graph": [
+    {
+      "@id": "urn:comunica:result-aware-source-selection:override",
+      "@type": "Override",
+      "overrideInstance": {
+        "@id": "urn:comunica:default:optimize-query-operation/actors#assign-sources-exhaustive"
+      },
+      "overrideSteps": [
+        {
+          "@type": "OverrideParameters",
+          "overrideValue": {
+            "@type": "ActorOptimizeQueryOperationResultAwareSourceSelection",
+            "strategy": "sass",
+            "refine": false,
+            "conditions": false,
+            "beforeActors": [
+              {
+                "@id": "urn:comunica:default:optimize-query-operation/actors#join-bgp"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

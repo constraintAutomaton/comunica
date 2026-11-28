@@ -1,0 +1,17 @@
+<urn:sass:region:bb2791313c5e95b4> <http://example.org/hobby> <urn:sass:region:b5949e0448cc031e> <urn:sass:lcg:80bc0300158ea18b> .
+<urn:sass:region:bb2791313c5e95b4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/User> <urn:sass:lcg:80bc0300158ea18b> .
+<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/age> <urn:sass:id:66105e8a387e4285> <urn:sass:lcg:80bc0300158ea18b> .
+<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/familyName> <urn:sass:id:40140dfeffc9897f> <urn:sass:lcg:80bc0300158ea18b> .
+<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/givenName> <urn:sass:id:40140dfeffc9897f> <urn:sass:lcg:80bc0300158ea18b> .
+<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:id:57961078cf583d6d> <urn:sass:lcg:80bc0300158ea18b> .
+<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:region:b5949e0448cc031e> <urn:sass:lcg:80bc0300158ea18b> .
+<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:region:bb2791313c5e95b4> <urn:sass:lcg:80bc0300158ea18b> .
+<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:region:c174cf863c021dcd> <urn:sass:lcg:80bc0300158ea18b> .
+<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/name> <urn:sass:id:4db522f6fbd729f8> <urn:sass:lcg:80bc0300158ea18b> .
+<urn:sass:region:b5949e0448cc031e> <http://example.org/category> "game" <urn:sass:lcg:cabfb2661b1d9814> .
+<urn:sass:region:b5949e0448cc031e> <http://example.org/category> "sport" <urn:sass:lcg:cabfb2661b1d9814> .
+<urn:sass:region:b5949e0448cc031e> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Hobby> <urn:sass:lcg:cabfb2661b1d9814> .
+<urn:sass:region:b5949e0448cc031e> <http://xmlns.com/foaf/0.1/name> <urn:sass:id:40140dfeffc9897f> <urn:sass:lcg:cabfb2661b1d9814> .
+<urn:sass:region:c174cf863c021dcd> <http://example.org/member> <urn:sass:region:bb2791313c5e95b4> <urn:sass:lcg:eb82ca60ba037307> .
+<urn:sass:region:c174cf863c021dcd> <http://example.org/practices> <urn:sass:region:b5949e0448cc031e> <urn:sass:lcg:eb82ca60ba037307> .
+<urn:sass:region:c174cf863c021dcd> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Club> <urn:sass:lcg:eb82ca60ba037307> .

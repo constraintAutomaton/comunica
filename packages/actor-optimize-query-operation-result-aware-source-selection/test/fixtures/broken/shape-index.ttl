@@ -1,0 +1,2 @@
+@prefix si: <https://shapeIndex.com#> .
+<urn:i> a si:ShapeIndex ; si:entry [ si:shape <urn:s> ] .

@@ -1,0 +1,104 @@
+{
+  "type": "Schema",
+  "shapes": [
+    {
+      "id": "http://example.org/UserShape",
+      "type": "ShapeDecl",
+      "shapeExpr": {
+        "type": "ShapeAnd",
+        "shapeExprs": [
+          {
+            "type": "NodeConstraint",
+            "values": [
+              {
+                "type": "IriStem",
+                "stem": "http://e1.example/user/"
+              }
+            ]
+          },
+          {
+            "type": "Shape",
+            "expression": {
+              "type": "EachOf",
+              "expressions": [
+                {
+                  "type": "TripleConstraint",
+                  "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+                  "valueExpr": {
+                    "type": "NodeConstraint",
+                    "values": [
+                      "http://example.org/User"
+                    ]
+                  }
+                },
+                {
+                  "type": "OneOf",
+                  "expressions": [
+                    {
+                      "type": "TripleConstraint",
+                      "predicate": "http://xmlns.com/foaf/0.1/name",
+                      "valueExpr": {
+                        "type": "NodeConstraint",
+                        "nodeKind": "literal"
+                      }
+                    },
+                    {
+                      "type": "EachOf",
+                      "expressions": [
+                        {
+                          "type": "TripleConstraint",
+                          "predicate": "http://xmlns.com/foaf/0.1/givenName",
+                          "valueExpr": {
+                            "type": "NodeConstraint",
+                            "datatype": "http://www.w3.org/2001/XMLSchema#string"
+                          }
+                        },
+                        {
+                          "type": "TripleConstraint",
+                          "predicate": "http://xmlns.com/foaf/0.1/familyName",
+                          "valueExpr": {
+                            "type": "NodeConstraint",
+                            "datatype": "http://www.w3.org/2001/XMLSchema#string"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "TripleConstraint",
+                  "predicate": "http://xmlns.com/foaf/0.1/age",
+                  "valueExpr": {
+                    "type": "NodeConstraint",
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "maxinclusive": 150
+                  },
+                  "min": 0,
+                  "max": 1
+                },
+                {
+                  "type": "TripleConstraint",
+                  "predicate": "http://example.org/hobby",
+                  "valueExpr": "http://example.org/HobbyShape",
+                  "min": 0,
+                  "max": -1
+                },
+                {
+                  "type": "TripleConstraint",
+                  "predicate": "http://xmlns.com/foaf/0.1/knows",
+                  "valueExpr": {
+                    "type": "NodeConstraint",
+                    "nodeKind": "iri"
+                  },
+                  "min": 0,
+                  "max": -1
+                }
+              ]
+            },
+            "closed": true
+          }
+        ]
+      }
+    }
+  ]
+}

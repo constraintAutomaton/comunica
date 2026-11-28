@@ -1,0 +1,4 @@
+[submodule "external/shex-to-summary"]
+	path = external/shex-to-summary
+	url = git@github.com:shape-federated-queries/shex-to-summary.git
+	branch = sass-summaries

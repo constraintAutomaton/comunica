@@ -1,0 +1,5 @@
+{
+  "datasets": [
+    { "name": "e1", "endpoint": "http://e1.example/sparql", "shex": "shapes/e1.shex" },
+    { "name": "e2", "endpoint": "http://e2.example/sparql", "shex": "shapes/e2.shex" }]
+}

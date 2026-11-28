@@ -1,0 +1,4 @@
+<http://a.org> <http://p.org/name> "any" <http://e0/> .
+<http://a.org> <http://p.org/knows> <http://b.org> <http://e0/> .
+<http://b.org> <http://p.org/name> "any" <http://e1/> .
+<http://c.org> <http://p.org/name> "any" <http://other/> .
