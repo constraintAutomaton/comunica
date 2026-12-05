@@ -7,15 +7,14 @@ import { isError, result } from 'result-interface';
 import type { Range } from './ConditionChecker';
 import { ConditionChecker, expressionVariables } from './ConditionChecker';
 import type { ISourceSelection, ISourceSelectionStrategy } from './ISourceSelectionStrategy';
-import { distinctAssignments, sourceIndexes } from './ISourceSelectionStrategy';
+import { assignmentKey, sourceIndexes } from './ISourceSelectionStrategy';
 import { LcgSummary } from './LcgSummary';
 import type { Assignment } from './PlanBuilder';
 import type { QueryAnalysis } from './QueryAnalysis';
 import type { Position } from './SummaryQuery';
 import { graphVariable, sparqlTerm, summaryQuery, variableName } from './SummaryQuery';
-import { evaluate } from './SummaryStore';
-import type { IRemoval } from './Trace';
-import { expressionString, PruningTrace } from './Trace';
+import { evaluate, evaluateEach } from './SummaryStore';
+import { expressionString, PruningTrace, RemovalLog } from './Trace';
 
 export interface ISassOptions {
   /** Whether to run the second stage, over the refined LCGs. */
@@ -96,17 +95,14 @@ export class Rewriting {
   }
 
   /**
-   * The variables of `Q'` that the third stage reads: the occurrences of the constants, of the variables split
-   * into several fresh variables, and of the variables of the filters. The solutions over the LCGs are projected
-   * on them and on the graph variables, which keeps every distinct outcome of the conditions.
+   * The variables of `Q'` that the third stage reads: the occurrences of the variables split into several fresh
+   * variables, and of the variables of the filters. The solutions over the LCGs are projected on them and on the
+   * graph variables, which keeps every distinct outcome of the conditions. The occurrences of the constants are
+   * not among them: their condition `z_{x_c} = c` is checked by the restrictions of the summary query
+   * (`representations`), and selecting them would multiply the solutions by the terms each may take.
    */
   public conditionVariables(filters: readonly MandatoryFilter[]): string[] {
     const names = new Set<string>();
-    for (const constant of this.constants) {
-      for (const occurrence of constant.occurrences) {
-        names.add(occurrence.name);
-      }
-    }
     const filtered = new Set(filters.flatMap(filter => expressionVariables(filter.expression)));
     for (const [ variable, occurrences ] of this.variables) {
       if (filtered.has(variable) || new Set(occurrences.map(occurrence => occurrence.name)).size > 1) {
@@ -124,12 +120,39 @@ export class Rewriting {
   }
 }
 
-/** The solutions kept by condition (ii) with their assignments, and, for the trace, every assignment before it. */
-interface IExpansion {
-  solutions: LcgSolution[];
-  assignments: Assignment[][];
-  expanded: Assignment[];
-  removals: IRemoval[];
+/**
+ * What a stage over the LCGs kept, accumulated over its solutions as they are produced: the solutions are never all
+ * held in memory, since the solutions of a query over the LCGs can be millions for a few distinct assignments.
+ */
+interface IStagePass {
+  /** The number of solutions kept by condition (ii). */
+  solutions: number;
+  /** The distinct assignments of the solutions kept by condition (ii), in order. */
+  assignments: Map<string, Assignment>;
+  /** The distinct assignments of the solutions also kept by the third stage, when it ran in this pass. */
+  kept: Map<string, Assignment>;
+  /** The number of solutions refuted by the third stage. */
+  refuted: number;
+  /** The refined LCGs of the LCGs of each pattern in the kept solutions, when collected for the second stage. */
+  allowed: Set<string>[];
+  /** For the trace: the pairs of every assignment before condition (ii), and the removals of each condition. */
+  expanded: Set<string>;
+  conditionTwo?: RemovalLog;
+  conditions?: RemovalLog;
+}
+
+/** What every stage of a selection reads. */
+interface IStageInput {
+  operation: Algebra.Operation;
+  analysis: QueryAnalysis;
+  rewriting: Rewriting;
+  summary: LcgSummary;
+  indexes: Map<string, number>;
+  checker: ConditionChecker;
+  filters: MandatoryFilter[];
+  variables: string[];
+  constants: RestrictedConstant[];
+  trace?: PruningTrace;
 }
 
 /** A solution `(μ, λ)` of `Q'` over the LCGs: μ, and the LCG of every pattern it binds. */
@@ -161,7 +184,7 @@ export class SassStrategy implements ISourceSelectionStrategy {
     const fresh = !SassStrategy.summaries.has(this.folder);
     const began = performance.now();
     const loaded = await this.summary();
-    const loadMilliseconds = performance.now() - began;
+    const loadTime = performance.now() - began;
     if (isError(loaded)) {
       return loaded;
     }
@@ -171,54 +194,46 @@ export class SassStrategy implements ISourceSelectionStrategy {
     const filters = mandatoryFilters(operation, analysis);
     const variables = this.options.conditions ? rewriting.conditionVariables(filters) : [];
     // The selection that loads the summary (for a shape index, builds the LCGs) records how long it took.
-    const statistics: Record<string, number> = fresh ? { summaryLoadMilliseconds: loadMilliseconds } : {};
+    const statistics: Record<string, number> = fresh ? { summaryLoadTime: loadTime } : {};
 
     const checker = new ConditionChecker(summary);
     const constants = this.options.conditions ? representations(rewriting, summary, checker) : [];
-    const s1 = await this.solutions(summary.coarse, operation, analysis, rewriting, variables, constants);
-    const kept1 = this.expandAll(s1, summary, analysis, rewriting, indexes);
+    const input: IStageInput = {
+      operation,
+      analysis,
+      rewriting,
+      summary,
+      indexes,
+      checker,
+      filters,
+      variables,
+      constants,
+      trace,
+    };
+    // The third stage checks each solution of the last stage over the LCGs as it is produced.
+    const { conditions, refine } = this.options;
+    const s1 = await this.pass(summary.coarse, input, conditions && !refine, refine);
     if (trace) {
       const pruned = await this.constantPruning(summary, rewriting, constants, indexes, trace);
-      this.traceExpansion(trace, 's1', trace.exhaustive(), kept1, pair => pruned.get(pair) ?? 'summary');
+      this.traceExpansion(trace, 's1', trace.exhaustive(), s1, pair => pruned.get(pair) ?? 'summary');
     }
-    statistics.s1Solutions = kept1.solutions.length;
-    statistics.s1Assignments = distinctAssignments(kept1.assignments.flat()).length;
+    statistics.s1Solutions = s1.solutions;
+    statistics.s1Assignments = s1.assignments.size;
 
-    let kept2 = kept1;
-    if (this.options.refine) {
-      const allowed = analysis.patterns.map(() => new Set<string>());
-      for (const solution of kept1.solutions) {
-        for (const [ index, lcg ] of solution.lcgs.entries()) {
-          for (const refined of lcg === undefined ? [] : summary.refinements.get(lcg)!) {
-            allowed[index].add(refined);
-          }
-        }
-      }
-      const s2 = await this.solutions(summary.refined, operation, analysis, rewriting, variables, constants, allowed);
-      kept2 = this.expandAll(s2, summary, analysis, rewriting, indexes);
-      this.traceExpansion(trace, 's2', trace?.pairs(kept1.assignments.flat()), kept2, 'refined LCGs');
+    let s2 = s1;
+    if (refine) {
+      s2 = await this.pass(summary.refined, input, conditions, false, s1.allowed);
+      this.traceExpansion(trace, 's2', trace?.pairs(s1.assignments.values()), s2, 'refined LCGs');
     }
-    statistics.s2Solutions = kept2.solutions.length;
-    statistics.s2Assignments = distinctAssignments(kept2.assignments.flat()).length;
+    statistics.s2Solutions = s2.solutions;
+    statistics.s2Assignments = s2.assignments.size;
 
-    let assignments = kept2.assignments;
-    const removals: IRemoval[] = [];
-    if (this.options.conditions) {
-      assignments = kept2.solutions.map((solution, index) => {
-        const cause = this.refutation(solution, checker, filters, analysis, rewriting);
-        if (cause === undefined) {
-          return kept2.assignments[index];
-        }
-        removals.push(...kept2.assignments[index].map(assignment => ({ assignment, cause })));
-        return [];
-      });
-    }
-    const kept = distinctAssignments(assignments.flat());
-    if (trace && this.options.conditions) {
-      trace.stage('s3', trace.pairs(kept2.assignments.flat()), trace.pairs(kept), removals, 's3');
+    const kept = [ ...s2.kept.values() ];
+    if (trace && conditions) {
+      trace.stage('s3', trace.pairs(s2.assignments.values()), trace.pairs(kept), s2.conditions!, 's3');
     }
     statistics.s3Assignments = kept.length;
-    statistics.s3RemovedSolutions = assignments.filter(found => found.length === 0).length;
+    statistics.s3RemovedSolutions = s2.refuted;
     return result({ assignments: kept, statistics, ...trace ? { trace: trace.result() } : {}});
   }
 
@@ -230,15 +245,14 @@ export class SassStrategy implements ISourceSelectionStrategy {
     trace: PruningTrace | undefined,
     name: string,
     before: Set<string> | undefined,
-    expansion: IExpansion,
+    pass: IStagePass,
     cause: string | ((pair: string) => string),
   ): void {
     if (trace === undefined || before === undefined) {
       return;
     }
-    const found = trace.pairs(expansion.expanded);
-    trace.stage(name, before, found, [], cause);
-    trace.stage(`${name}-conditionTwo`, found, trace.pairs(expansion.assignments.flat()), expansion.removals, 'conditionTwo');
+    trace.stage(name, before, pass.expanded, [], cause);
+    trace.stage(`${name}-conditionTwo`, pass.expanded, trace.pairs(pass.assignments.values()), pass.conditionTwo!, 'conditionTwo');
   }
 
   /**
@@ -293,69 +307,101 @@ export class SassStrategy implements ISourceSelectionStrategy {
     return loaded;
   }
 
-  /** `sols(Q')` over a store of LCGs, restricted per pattern to `allowed` LCGs, before condition (ii). */
-  private async solutions(
+  /**
+   * A stage over a store of LCGs: the solutions of `Q'` restricted per pattern to `allowed` LCGs, each checked as
+   * it is produced by condition (ii), then, when `refute`, by the third stage. When `collect`, the refined LCGs of
+   * the kept solutions are gathered for the second stage.
+   */
+  private async pass(
     store: LcgSummary['coarse'],
-    operation: Algebra.Operation,
-    analysis: QueryAnalysis,
-    rewriting: Rewriting,
-    variables: string[],
-    constants: RestrictedConstant[],
+    input: IStageInput,
+    refute: boolean,
+    collect: boolean,
     allowed?: Set<string>[],
-  ): Promise<LcgSolution[]> {
-    const query = summaryQuery(operation, analysis, {
+  ): Promise<IStagePass> {
+    const { analysis, rewriting, constants, summary, trace } = input;
+    const pass: IStagePass = {
+      solutions: 0,
+      assignments: new Map(),
+      kept: new Map(),
+      refuted: 0,
+      allowed: analysis.patterns.map(() => new Set<string>()),
+      expanded: new Set(),
+      ...trace ? { conditionTwo: new RemovalLog(trace), conditions: new RemovalLog(trace) } : {},
+    };
+    const query = summaryQuery(input.operation, analysis, {
       term: (term, position, pattern) => rewriting.term(term, position, pattern),
       graphs: allowed === undefined ? undefined : pattern => [ ...allowed[pattern] ].sort(),
       restrictions: pattern => constants.flatMap(({ occurrences, terms }) => occurrences
         .filter(occurrence => occurrence.pattern === pattern)
         .map(occurrence => <[string, string[]]> [ occurrence.name, terms ])),
-    }, variables);
-    return (await evaluate(store, query)).map(bindings => ({
-      bindings,
-      lcgs: analysis.patterns.map((_, index) => bindings.get(graphVariable(index))?.value),
-    }));
+    }, input.variables);
+    await evaluateEach(store, query, (bindings) => {
+      const solution: LcgSolution = {
+        bindings,
+        lcgs: analysis.patterns.map((_, index) => bindings.get(graphVariable(index))?.value),
+      };
+      const valid = this.expand(solution, input, pass);
+      if (valid.length === 0) {
+        return;
+      }
+      pass.solutions++;
+      for (const assignment of valid) {
+        pass.assignments.set(assignmentKey(assignment), assignment);
+      }
+      if (collect) {
+        for (const [ index, lcg ] of solution.lcgs.entries()) {
+          for (const refined of lcg === undefined ? [] : summary.refinements.get(lcg)!) {
+            pass.allowed[index].add(refined);
+          }
+        }
+      }
+      const cause = refute ?
+        this.refutation(solution, input.checker, input.filters, analysis, rewriting) :
+        undefined;
+      if (cause === undefined) {
+        for (const assignment of valid) {
+          pass.kept.set(assignmentKey(assignment), assignment);
+        }
+      } else {
+        pass.refuted++;
+        for (const assignment of valid) {
+          pass.conditions?.add({ assignment, cause });
+        }
+      }
+    });
+    return pass;
   }
 
   /**
-   * The solutions `(μ, λ)` with their endpoints: each LCG `ℓ` of a pattern is expanded to the endpoints
-   * `E(ℓ)` that are sources of the query, and condition (ii) is checked on the mandatory patterns.
+   * The assignments of a solution `(μ, λ)` kept by condition (ii): each LCG `ℓ` of a pattern is expanded to the
+   * endpoints `E(ℓ)` that are sources of the query, and condition (ii) is checked on the mandatory patterns.
    */
-  private expandAll(
-    solutions: LcgSolution[],
-    summary: LcgSummary,
-    analysis: QueryAnalysis,
-    rewriting: Rewriting,
-    indexes: Map<string, number>,
-  ): IExpansion {
-    const kept: LcgSolution[] = [];
-    const assignments: Assignment[][] = [];
-    const all: Assignment[] = [];
-    const removals: IRemoval[] = [];
-    for (const solution of solutions) {
-      let expanded: (number | undefined)[][] = [[]];
-      for (const lcg of solution.lcgs) {
-        const endpoints = lcg === undefined ?
-            [ undefined ] :
-          summary.lcgs.get(lcg)!.endpoints.map(endpoint => indexes.get(endpoint))
-            .filter(source => source !== undefined);
-        expanded = expanded.flatMap(prefix => endpoints.map(endpoint => [ ...prefix, endpoint ]));
-      }
-      const valid: Assignment[] = [];
-      for (const assignment of expanded) {
-        all.push(assignment);
-        const conflict = conditionTwo(assignment, solution.lcgs, analysis, rewriting);
-        if (conflict === undefined) {
-          valid.push(assignment);
-        } else {
-          removals.push({ assignment, cause: `conditionTwo ${conflict[0]} ${conflict[1]}` });
+  private expand(solution: LcgSolution, input: IStageInput, pass: IStagePass): Assignment[] {
+    const { analysis, rewriting, summary, indexes, trace } = input;
+    let expanded: (number | undefined)[][] = [[]];
+    for (const lcg of solution.lcgs) {
+      const endpoints = lcg === undefined ?
+          [ undefined ] :
+        summary.lcgs.get(lcg)!.endpoints.map(endpoint => indexes.get(endpoint))
+          .filter(source => source !== undefined);
+      expanded = expanded.flatMap(prefix => endpoints.map(endpoint => [ ...prefix, endpoint ]));
+    }
+    const valid: Assignment[] = [];
+    for (const assignment of expanded) {
+      if (trace) {
+        for (const pair of trace.pairs([ assignment ])) {
+          pass.expanded.add(pair);
         }
       }
-      if (valid.length > 0) {
-        kept.push(solution);
-        assignments.push(valid);
+      const conflict = conditionTwo(assignment, solution.lcgs, analysis, rewriting);
+      if (conflict === undefined) {
+        valid.push(assignment);
+      } else {
+        pass.conditionTwo?.add({ assignment, cause: `conditionTwo ${conflict[0]} ${conflict[1]}` });
       }
     }
-    return { solutions: kept, assignments, expanded: all, removals };
+    return valid;
   }
 
   /** The third stage for one solution: the first removed condition that certainly fails, or undefined. */

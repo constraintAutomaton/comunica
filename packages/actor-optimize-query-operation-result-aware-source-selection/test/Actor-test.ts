@@ -86,7 +86,7 @@ describe('ActorOptimizeQueryOperationResultAwareSourceSelection', () => {
     expect(statistics).toEqual([{
       strategy: 'sass',
       fallback: reason,
-      planningMilliseconds: expect.any(Number),
+      planningTime: expect.any(Number),
       patterns,
       assignments: 0,
       patternSources: 0,

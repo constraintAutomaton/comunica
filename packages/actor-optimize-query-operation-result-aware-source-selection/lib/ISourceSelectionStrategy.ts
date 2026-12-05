@@ -46,11 +46,7 @@ export function sourceIndexes(sources: readonly IQuerySourceWrapper[]): Map<stri
   return indexes;
 }
 
-/** Removes duplicate assignments. */
-export function distinctAssignments(assignments: Iterable<Assignment>): Assignment[] {
-  const found = new Map<string, Assignment>();
-  for (const assignment of assignments) {
-    found.set(assignment.map(source => source ?? '-').join(','), assignment);
-  }
-  return [ ...found.values() ];
+/** The key of an assignment, equal for equal assignments: keyed by it, a map holds distinct assignments in order. */
+export function assignmentKey(assignment: Assignment): string {
+  return assignment.map(source => source ?? '-').join(',');
 }

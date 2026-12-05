@@ -78,9 +78,10 @@ export class PruningTrace {
     name: string,
     before: ReadonlySet<string>,
     after: ReadonlySet<string>,
-    removals: readonly IRemoval[],
+    log: readonly IRemoval[] | RemovalLog,
     cause: string | ((pair: string) => string),
   ): void {
+    const removals = log instanceof RemovalLog ? log.removals : log;
     const removedPairs = [ ...before ].filter(pair => !after.has(pair)).sort(comparePairs);
     const firstCause = new Map<string, string>();
     for (const removal of removals) {
@@ -105,7 +106,7 @@ export class PruningTrace {
         assignment: removal.assignment.map(source => source === undefined ? null : this.urls[source]),
         cause: removal.cause,
       })),
-      removedTotal: removals.length,
+      removedTotal: log instanceof RemovalLog ? log.total : removals.length,
     });
   }
 
@@ -120,6 +121,33 @@ export class PruningTrace {
 
   public pair(pattern: number, source: number): string {
     return `${pattern} ${this.urls[source]}`;
+  }
+}
+
+/**
+ * The removals of a stage, logged in order with bounded memory: it keeps only what `PruningTrace.stage` reads, the
+ * first `MAX_REMOVED` removals and the first removal using each pair, and counts the others. A stage over many
+ * solutions over the LCGs removes the same few assignments many times.
+ */
+export class RemovalLog {
+  public readonly removals: IRemoval[] = [];
+  public total = 0;
+  private readonly seen = new Set<string>();
+
+  public constructor(private readonly trace: PruningTrace) {}
+
+  public add(removal: IRemoval): void {
+    this.total++;
+    let fresh = false;
+    for (const pair of this.trace.pairs([ removal.assignment ])) {
+      if (!this.seen.has(pair)) {
+        this.seen.add(pair);
+        fresh = true;
+      }
+    }
+    if (fresh || this.removals.length < MAX_REMOVED) {
+      this.removals.push(removal);
+    }
   }
 }
 

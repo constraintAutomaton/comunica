@@ -41,38 +41,72 @@ export function summaryQuery(
   extra: readonly string[] = [],
 ): string {
   const variables = [ ...analysis.patterns.map((_, index) => graphVariable(index)), ...extra ];
-  return `SELECT DISTINCT ${variables.map(variable => `?${variable}`).join(' ')} WHERE ${group(operation, analysis, rewriting)}`;
+  const occurrences = new Map<string, number>();
+  for (const [ index, member ] of analysis.patterns.entries()) {
+    for (const name of variablesOf(triple(member, index, rewriting))) {
+      occurrences.set(name, (occurrences.get(name) ?? 0) + 1);
+    }
+  }
+  const context: IContext = { analysis, rewriting, occurrences, projected: new Set(variables) };
+  return `SELECT DISTINCT ${variables.map(variable => `?${variable}`).join(' ')} WHERE ${group(operation, context)}`;
 }
 
-function group(operation: Algebra.Operation, analysis: QueryAnalysis, rewriting: ISummaryRewriting): string {
+/** What the rendering of the summary query reads. */
+interface IContext {
+  analysis: QueryAnalysis;
+  rewriting: ISummaryRewriting;
+  /** The number of patterns in which each variable of the summary query occurs. */
+  occurrences: Map<string, number>;
+  /** The variables the summary query selects. */
+  projected: Set<string>;
+}
+
+function group(operation: Algebra.Operation, context: IContext): string {
   switch (operation.type) {
     case Algebra.Types.PATTERN:
-      return pattern(<Algebra.Pattern> operation, analysis, rewriting);
+      return pattern(<Algebra.Pattern> operation, context);
     case Algebra.Types.BGP:
-      return `{ ${(<Algebra.Bgp> operation).patterns.map(member => pattern(member, analysis, rewriting)).join(' ')} }`;
+      return `{ ${(<Algebra.Bgp> operation).patterns.map(member => pattern(member, context)).join(' ')} }`;
     case Algebra.Types.JOIN:
-      return `{ ${(<Algebra.Join> operation).input.map(input => group(input, analysis, rewriting)).join(' ')} }`;
+      return `{ ${(<Algebra.Join> operation).input.map(input => group(input, context)).join(' ')} }`;
     case Algebra.Types.UNION:
-      return `{ ${(<Algebra.Union> operation).input.map(input => group(input, analysis, rewriting)).join(' UNION ')} }`;
+      return `{ ${(<Algebra.Union> operation).input.map(input => group(input, context)).join(' UNION ')} }`;
     case Algebra.Types.LEFT_JOIN: {
       const [ left, right ] = (<Algebra.LeftJoin> operation).input;
-      return `{ ${group(left, analysis, rewriting)} OPTIONAL ${group(right, analysis, rewriting)} }`;
+      return `{ ${group(left, context)} OPTIONAL ${group(right, context)} }`;
     }
     case Algebra.Types.VALUES:
       return '{ }';
     default:
-      return group((<Algebra.Single> operation).input, analysis, rewriting);
+      return group((<Algebra.Single> operation).input, context);
   }
 }
 
-function pattern(operation: Algebra.Pattern, analysis: QueryAnalysis, rewriting: ISummaryRewriting): string {
-  const index = analysis.indexOf(operation);
-  const graph = `?${graphVariable(index)}`;
-  const triple = [
+/** The terms of a pattern of the query, rewritten, in SPARQL syntax. */
+function triple(operation: Algebra.Pattern, index: number, rewriting: ISummaryRewriting): string[] {
+  return [
     rewriting.term(operation.subject, 'subject', index),
     rewriting.term(operation.predicate, 'predicate', index),
     rewriting.term(operation.object, 'object', index),
-  ].join(' ');
+  ];
+}
+
+/** The variables among some terms in SPARQL syntax, once each, in order. */
+function variablesOf(terms: string[]): string[] {
+  return [ ...new Set(terms.filter(term => term.startsWith('?')).map(term => term.slice(1))) ];
+}
+
+/**
+ * A pattern `GRAPH ?g_i { tp_i' }` with its restrictions. A variable that occurs in this pattern only and is not
+ * selected joins with nothing, so it is projected away inside the pattern (`SELECT DISTINCT` over its other
+ * variables): the solutions of the summary query are the same, but its evaluation no longer multiplies the
+ * matches of the pattern by the many terms of the summary such a variable can take.
+ */
+function pattern(operation: Algebra.Pattern, context: IContext): string {
+  const { analysis, rewriting, occurrences, projected } = context;
+  const index = analysis.indexOf(operation);
+  const graph = `?${graphVariable(index)}`;
+  const rendered = triple(operation, index, rewriting);
   const graphs = rewriting.graphs?.(index);
   const restrictions: [string, string[]][] = [
     ...graphs === undefined ? [] : <[string, string[]][]> [[ graphVariable(index), graphs.map(iri => `<${iri}>`) ]],
@@ -81,7 +115,14 @@ function pattern(operation: Algebra.Pattern, analysis: QueryAnalysis, rewriting:
   const filters = restrictions.map(([ variable, terms ]) => terms.length === 0 ?
     'FILTER(false)' :
     `FILTER(?${variable} IN (${terms.join(', ')}))`);
-  return `{ ${[ `GRAPH ${graph} { ${triple} }`, ...filters ].join(' ')} }`;
+  const body = [ `GRAPH ${graph} { ${rendered.join(' ')} }`, ...filters ].join(' ');
+  const variables = [ graphVariable(index), ...variablesOf(rendered) ];
+  const kept = variables.filter(name => projected.has(name) || occurrences.get(name) !== 1 ||
+    name === graphVariable(index));
+  if (kept.length === variables.length) {
+    return `{ ${body} }`;
+  }
+  return `{ SELECT DISTINCT ${kept.map(name => `?${name}`).join(' ')} WHERE { ${body} } }`;
 }
 
 /** A variable of the query in the summary query; blank nodes of the query are variables. */

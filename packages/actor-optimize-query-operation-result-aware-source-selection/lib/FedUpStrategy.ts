@@ -6,11 +6,11 @@ import type { SafePromise } from 'result-interface';
 import { error, isError, result } from 'result-interface';
 import { summarizeIri } from 'shex_to_summary';
 import type { ISourceSelection, ISourceSelectionStrategy } from './ISourceSelectionStrategy';
-import { distinctAssignments, sourceIndexes, sourceUrl } from './ISourceSelectionStrategy';
+import { assignmentKey, sourceIndexes, sourceUrl } from './ISourceSelectionStrategy';
 import type { Assignment } from './PlanBuilder';
 import type { QueryAnalysis } from './QueryAnalysis';
 import { graphVariable, sparqlTerm, summaryQuery } from './SummaryQuery';
-import { evaluate, isSummaryLoaded, loadSummary } from './SummaryStore';
+import { evaluateEach, isSummaryLoaded, loadSummary } from './SummaryStore';
 import type { IPruningTrace } from './Trace';
 import { PruningTrace } from './Trace';
 
@@ -39,7 +39,7 @@ export class FedUpStrategy implements ISourceSelectionStrategy {
     const fresh = !isSummaryLoaded(this.summaryPath);
     const began = performance.now();
     const store = await loadSummary(this.summaryPath);
-    const loadMilliseconds = performance.now() - began;
+    const loadTime = performance.now() - began;
     if (isError(store)) {
       return store;
     }
@@ -49,21 +49,27 @@ export class FedUpStrategy implements ISourceSelectionStrategy {
       term: (term, position) => position === 'predicate' ? sparqlTerm(term) : summarizedTerm(term),
       graphs: pattern => asked.get(pattern),
     });
-    const solutions = await evaluate(store.value, query);
-    const assignments = distinctAssignments(solutions.flatMap((solution) => {
+    // The solutions are streamed and only their distinct assignments kept, as FedUP does (`querySummary().forEach`).
+    let solutions = 0;
+    const found = new Map<string, Assignment>();
+    await evaluateEach(store.value, query, (solution) => {
+      solutions++;
       const assignment = analysis.patterns.map((_, index) => {
         const graph = solution.get(graphVariable(index));
         return graph === undefined ? undefined : indexes.get(graph.value) ?? -1;
       });
       // A graph of the summary that is not a source of the query cannot be assigned.
-      return assignment.includes(-1) ? [] : [ assignment ];
-    }));
+      if (!assignment.includes(-1)) {
+        found.set(assignmentKey(assignment), assignment);
+      }
+    });
+    const assignments = [ ...found.values() ];
     return result({
       assignments,
       statistics: {
         // The selection that loads the summary records how long it took.
-        ...fresh ? { summaryLoadMilliseconds: loadMilliseconds } : {},
-        summarySolutions: solutions.length,
+        ...fresh ? { summaryLoadTime: loadTime } : {},
+        summarySolutions: solutions,
         askQueries: [ ...asked.values() ].length * sources.length,
         askErrors: errors,
       },

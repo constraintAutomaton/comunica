@@ -55,3 +55,15 @@ export async function evaluate(store: RdfStore, query: string): Promise<RDF.Bind
   engine ??= new QueryEngine();
   return (await engine.queryBindings(query, { sources: [ store ]})).toArray();
 }
+
+/**
+ * Evaluates a SELECT query over a summary store, handing each solution to `each` as it is produced, so that the
+ * solutions are never all held in memory: a query over the LCGs can have millions of them.
+ */
+export async function evaluateEach(store: RdfStore, query: string, each: (bindings: RDF.Bindings) => void):
+Promise<void> {
+  engine ??= new QueryEngine();
+  for await (const bindings of await engine.queryBindings(query, { sources: [ store ]})) {
+    each(bindings);
+  }
+}

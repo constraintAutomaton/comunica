@@ -24,7 +24,7 @@ export interface ISourceSelectionStatistics {
   strategy: string;
   /** Why the exhaustive assignment was used instead, if it was. */
   fallback?: string;
-  planningMilliseconds: number;
+  planningTime: number;
   patterns: number;
   assignments: number;
   /** The number of (pattern, source) pairs of the plan. */
@@ -91,7 +91,7 @@ export class ActorOptimizeQueryOperationResultAwareSourceSelection
       statistics?.push({
         strategy: this.strategy,
         fallback,
-        planningMilliseconds: performance.now() - start,
+        planningTime: performance.now() - start,
         patterns: isError(analyzed) ? 0 : analyzed.value.patterns.length,
         assignments: 0,
         patternSources: 0,
@@ -117,7 +117,7 @@ export class ActorOptimizeQueryOperationResultAwareSourceSelection
       .map(source => sourceUrl(sources[source])!)) ].sort());
     statistics?.push({
       strategy: this.strategy,
-      planningMilliseconds: performance.now() - start,
+      planningTime: performance.now() - start,
       patterns: analysis.patterns.length,
       assignments: assignments.length,
       patternSources: selected.reduce((sum, urls) => sum + urls.length, 0),

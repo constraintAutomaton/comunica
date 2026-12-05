@@ -65,7 +65,8 @@ describe('QueryAnalysis', () => {
 });
 
 describe('summaryQuery', () => {
-  it('puts every pattern in its graph, keeps UNION and OPTIONAL, drops filters, and restricts graphs', () => {
+  it(`puts every pattern in its graph, keeps UNION and OPTIONAL, drops filters, restricts graphs, and projects
+    away inside its pattern a variable occurring in no other pattern and not selected`, () => {
     const operation = parse(`${PREFIXES} SELECT ?x WHERE {
       ?x foaf:name "a" . { ?x foaf:age ?b } UNION { ?x foaf:knows ?c } OPTIONAL { ?x ex:hobby ?d } FILTER(?b > 1) }`);
     const analysis = analyzed(operation);
@@ -77,8 +78,8 @@ describe('summaryQuery', () => {
     expect(query).toBe('SELECT DISTINCT ?__g0 ?__g1 ?__g2 ?__g3 ?b WHERE { { { ' +
       '{ GRAPH ?__g0 { ?x <http://xmlns.com/foaf/0.1/name> "a" } FILTER(?__g0 IN (<http://e1/>)) } } ' +
       '{ { { GRAPH ?__g1 { ?x <http://xmlns.com/foaf/0.1/age> ?b } FILTER(false) } } UNION ' +
-      '{ { GRAPH ?__g2 { ?x <http://xmlns.com/foaf/0.1/knows> ?c } } } } } ' +
-      'OPTIONAL { { GRAPH ?__g3 { ?x <http://example.org/hobby> ?d } } } }');
+      '{ { SELECT DISTINCT ?__g2 ?x WHERE { GRAPH ?__g2 { ?x <http://xmlns.com/foaf/0.1/knows> ?c } } } } } } ' +
+      'OPTIONAL { { SELECT DISTINCT ?__g3 ?x WHERE { GRAPH ?__g3 { ?x <http://example.org/hobby> ?d } } } } }');
   });
 });
 

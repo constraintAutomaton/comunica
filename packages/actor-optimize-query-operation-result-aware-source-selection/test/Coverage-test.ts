@@ -8,7 +8,7 @@ import { PlanBuilder } from '../lib/PlanBuilder';
 import { QueryAnalysis } from '../lib/QueryAnalysis';
 import { SassStrategy } from '../lib/SassStrategy';
 import { literal, sparqlTerm, summaryQuery } from '../lib/SummaryQuery';
-import { expressionString, PruningTrace } from '../lib/Trace';
+import { expressionString, MAX_REMOVED, PruningTrace, RemovalLog } from '../lib/Trace';
 import { analyzed, CONTEXT, DF, parse, PREFIXES, source } from './helpers';
 
 const AF = new AlgebraFactory(DF);
@@ -65,10 +65,24 @@ describe('summaryQuery and terms', () => {
   it('writes a lone pattern and drops VALUES', () => {
     const lone = pattern('a');
     const term = { term: sparqlTerm };
-    expect(summaryQuery(lone, analyzed(lone), term)).toBe('SELECT DISTINCT ?__g0 WHERE { GRAPH ?__g0 { ?x <http://p/> ?a } }');
+    expect(summaryQuery(lone, analyzed(lone), term))
+      .toBe('SELECT DISTINCT ?__g0 WHERE { SELECT DISTINCT ?__g0 WHERE { GRAPH ?__g0 { ?x <http://p/> ?a } } }');
     const operation = AF.createJoin([ AF.createBgp([ lone ]), AF.createValues([ DF.variable('x') ], []) ]);
     expect(summaryQuery(operation, analyzed(operation), term))
-      .toBe('SELECT DISTINCT ?__g0 WHERE { { { GRAPH ?__g0 { ?x <http://p/> ?a } } } { } }');
+      .toBe('SELECT DISTINCT ?__g0 WHERE { { { SELECT DISTINCT ?__g0 WHERE { GRAPH ?__g0 { ?x <http://p/> ?a } } } } { } }');
+    // Every variable selected: the pattern is kept as it is.
+    expect(summaryQuery(lone, analyzed(lone), term, [ 'x', 'a' ]))
+      .toBe('SELECT DISTINCT ?__g0 ?x ?a WHERE { GRAPH ?__g0 { ?x <http://p/> ?a } }');
+  });
+
+  it('projects away a variable repeated in its only pattern, but not a ? inside an IRI or another pattern', () => {
+    const self = AF.createPattern(DF.variable('x'), DF.namedNode('http://p/?q=1'), DF.variable('x'));
+    expect(summaryQuery(self, analyzed(self), { term: sparqlTerm }))
+      .toBe('SELECT DISTINCT ?__g0 WHERE { SELECT DISTINCT ?__g0 WHERE { GRAPH ?__g0 { ?x <http://p/?q=1> ?x } } }');
+    const joined = AF.createBgp([ self, pattern('a') ]);
+    expect(summaryQuery(joined, analyzed(joined), { term: sparqlTerm })).toBe('SELECT DISTINCT ?__g0 ?__g1 WHERE { ' +
+      '{ GRAPH ?__g0 { ?x <http://p/?q=1> ?x } } ' +
+      '{ SELECT DISTINCT ?__g1 ?x WHERE { GRAPH ?__g1 { ?x <http://p/> ?a } } } }');
   });
 
   it('writes literals with escapes and language tags, and rejects quoted triples', () => {
@@ -177,6 +191,30 @@ describe('PruningTrace', () => {
       removed: [{ assignment: [ '1', null ], cause: 'c' }],
       removedTotal: 1,
     }]);
+  });
+
+  it('records the same stage from a bounded RemovalLog as from every removal', () => {
+    const operation = parse(`${PREFIXES} SELECT * WHERE { ?x foaf:name ?a . ?x foaf:age ?b }`);
+    const removals = [
+      ...Array.from({ length: MAX_REMOVED + 100 }, () => ({ assignment: [ 0, 0 ], cause: 'a' })),
+      // New pairs after the first MAX_REMOVED removals: kept for their cause.
+      { assignment: [ 1, 1 ], cause: 'b' },
+      // Pairs already seen: only counted.
+      { assignment: [ 0, 1 ], cause: 'c' },
+    ];
+    const full = new PruningTrace(analyzed(operation), SOURCES);
+    const bounded = new PruningTrace(analyzed(operation), SOURCES);
+    const log = new RemovalLog(bounded);
+    for (const removal of removals) {
+      log.add(removal);
+    }
+    expect(log.removals).toHaveLength(MAX_REMOVED + 1);
+    expect(log.total).toBe(MAX_REMOVED + 102);
+    full.stage('s', full.exhaustive(), new Set(), removals, 's');
+    bounded.stage('s', bounded.exhaustive(), new Set(), log, 's');
+    expect(bounded.result()).toEqual(full.result());
+    expect(bounded.result().stages[0].causes).toEqual({ a: 2, b: 2 });
+    expect(bounded.result().stages[0].removedTotal).toBe(MAX_REMOVED + 102);
   });
 });
 

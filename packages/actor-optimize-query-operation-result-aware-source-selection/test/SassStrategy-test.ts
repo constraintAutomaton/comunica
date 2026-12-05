@@ -48,7 +48,7 @@ describe('summary load', () => {
       's3Assignments',
       's3RemovedSolutions',
     ];
-    await expect(statistics()).resolves.toEqual([ 'summaryLoadMilliseconds', ...stages ]);
+    await expect(statistics()).resolves.toEqual([ 'summaryLoadTime', ...stages ]);
     await expect(statistics()).resolves.toEqual(stages);
   });
 });

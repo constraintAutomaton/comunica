@@ -33,7 +33,7 @@ describe('FedUpStrategy', () => {
     await expect(select(() => Promise.reject(new Error('down')), true)).resolves.toBeResult({
       assignments: [[ 0, 0 ]],
       // The first selection of the file loads the summary, and records how long it took; the next ones do not.
-      statistics: { summaryLoadMilliseconds: expect.any(Number), summarySolutions: 1, askQueries: 3, askErrors: 1 },
+      statistics: { summaryLoadTime: expect.any(Number), summarySolutions: 1, askQueries: 3, askErrors: 1 },
       trace: {
         patterns: [ '?x <http://p.org/name> ?n', '?x <http://p.org/knows> <http://b.org/z>' ],
         exhaustivePairs: 6,
