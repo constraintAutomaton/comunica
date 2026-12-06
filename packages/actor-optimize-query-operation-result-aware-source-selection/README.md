@@ -44,11 +44,13 @@ The configs in `config/` import the default config of `@comunica/config-query-sp
 | `config-sass-s1.json` | `sass` | ASK queries, then S1 |
 | `config-sass-s12.json` | `sass` | ASK queries, then S1, S2 |
 | `config-sass.json` | `sass` | ASK queries, then S1, S2, S3 |
+| `config-fedup-fedx.json`, `config-sass-fedx.json` | `fedup`, `sass` | as `config-fedup.json` and `config-sass.json`, with the plan `sources` |
 
 Every config sends the query-time ASK queries of FedUP (`ask: true`, `QueryTimeAsk`): they check the constants of the
 query against the data, which no summary of bounded size holds, so both strategies are compared with the same step.
 The option can be turned off in a config, for a strategy relying on its summary alone. Every config also names its
-plan (`plan`, below).
+plan (`plan`, below): the plan of FedUP (`assignments`), except the two `-fedx` configs, which plan as FedX does
+(`sources`).
 
 ```js
 import { QueryEngineFactory } from '@comunica/query-sparql';
