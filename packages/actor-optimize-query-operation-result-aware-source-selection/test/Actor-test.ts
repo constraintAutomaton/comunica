@@ -23,13 +23,15 @@ function source(url: string): IQuerySourceWrapper {
   }};
 }
 
-function actor(strategy = 'sass'): ActorOptimizeQueryOperationResultAwareSourceSelection {
+function actor(strategy = 'sass', plan = 'assignments'): ActorOptimizeQueryOperationResultAwareSourceSelection {
   return new ActorOptimizeQueryOperationResultAwareSourceSelection({
     name: 'actor',
     bus: new Bus({ name: 'bus' }),
     strategy,
     refine: true,
     conditions: true,
+    ask: false,
+    plan,
   });
 }
 
@@ -45,12 +47,18 @@ function patternSources(operation: Algebra.Operation): string[] {
   return (Array.isArray(inputs) ? inputs : inputs === undefined ? [] : [ inputs ]).flatMap(patternSources);
 }
 
-async function run(query: string, entries: Record<string, unknown>, strategy = 'sass'): Promise<{
+async function run(
+  query: string,
+  entries: Record<string, unknown>,
+  strategy = 'sass',
+  plan = 'assignments',
+): Promise<{
   sources: string[];
   statistics: ISourceSelectionStatistics[];
+  operation: Algebra.Operation;
 }> {
   const statistics: ISourceSelectionStatistics[] = [];
-  const output = await actor(strategy).run({
+  const output = await actor(strategy, plan).run({
     operation: parse(`${PREFIXES} ${query}`),
     context: new ActionContext({
       [KeysInitQuery.dataFactory.name]: DF,
@@ -58,7 +66,7 @@ async function run(query: string, entries: Record<string, unknown>, strategy = '
       ...entries,
     }),
   });
-  return { sources: patternSources(output.operation), statistics };
+  return { sources: patternSources(output.operation), statistics, operation: output.operation };
 }
 
 const BOTH = { [KeysQueryOperation.querySources.name]: [ source(E1), source(E2) ]};
@@ -103,6 +111,7 @@ describe('ActorOptimizeQueryOperationResultAwareSourceSelection', () => {
     expect(statistics).toHaveLength(1);
     expect(statistics[0]).toEqual(expect.objectContaining({
       strategy: 'sass',
+      plan: 'assignments',
       patterns: 2,
       assignments: 1,
       patternSources: 2,
@@ -150,6 +159,21 @@ describe('ActorOptimizeQueryOperationResultAwareSourceSelection', () => {
     expect(actor('other').createStrategy('x', false)).toBeError(new Error('unknown source selection strategy other'));
     await expect(run('SELECT * WHERE { ?x foaf:age ?a }', { ...SUMMARY, ...BOTH }, 'other'))
       .rejects.toThrow('unknown source selection strategy other');
+  });
+
+  it('sends every pattern to the union of its sources with the plan sources, or fails for an unknown one', async() => {
+    // The LCGs of the paper with ex:HobbyShape stored by both endpoints: the four assignments of the two patterns,
+    // since an IRI of a hobby may be described in both endpoints.
+    const shared = { [KeysResultAwareSourceSelection.summary.name]: join(__dirname, 'fixtures', 'shared') };
+    const query = 'SELECT * WHERE { ?h a ex:Hobby . ?h foaf:name ?n }';
+    const byAssignments = await run(query, { ...shared, ...BOTH });
+    const bySources = await run(query, { ...shared, ...BOTH }, 'sass', 'sources');
+    // The union of the join of each assignment, against the join of the union of the sources of each pattern.
+    expect(byAssignments.sources).toEqual([ E1, E1, E1, E2, E2, E1, E2, E2 ]);
+    expect(bySources.sources).toEqual([ E1, E2, E1, E2 ]);
+    expect([ byAssignments, bySources ].map(({ statistics }) => [ statistics[0].plan, statistics[0].assignments ]))
+      .toEqual([[ 'assignments', 4 ], [ 'sources', 4 ]]);
+    await expect(run(AGE, { ...SUMMARY, ...BOTH }, 'sass', 'other')).rejects.toThrow('unknown plan other');
   });
 
   it('never selects a source without a URL, since no summary graph can name it', async() => {

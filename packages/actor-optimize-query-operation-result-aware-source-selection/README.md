@@ -47,7 +47,8 @@ The configs in `config/` import the default config of `@comunica/config-query-sp
 
 Every config sends the query-time ASK queries of FedUP (`ask: true`, `QueryTimeAsk`): they check the constants of the
 query against the data, which no summary of bounded size holds, so both strategies are compared with the same step.
-The option can be turned off in a config, for a strategy relying on its summary alone.
+The option can be turned off in a config, for a strategy relying on its summary alone. Every config also names its
+plan (`plan`, below).
 
 ```js
 import { QueryEngineFactory } from '@comunica/query-sparql';
@@ -103,12 +104,18 @@ subqueries and EXISTS.
    - a strategy can restrict the graphs of a pattern, or the terms of a variable, within that pattern.
 3. **Strategy**: it returns the assignments, a source per pattern, from the solutions. Optional or other-branch
    patterns are left undefined.
-4. **Plan** (`PlanBuilder`, after FedUP's `SA2FedQPL`):
-   - a join or BGP becomes the union, over the distinct assignments of its key patterns, of the join of its inputs
-     planned with those assignments;
-   - an OPTIONAL becomes the union, over the left assignments, of the left join with the union of the compatible
-     right assignments;
-   - a pattern becomes the union of its sources.
+4. **Plan** (`PlanBuilder`), by the option `plan` of the config:
+   - `assignments`, after FedUP's `SA2FedQPL`:
+     - a join or BGP becomes the union, over the distinct assignments of its key patterns, of the join of its
+       inputs planned with those assignments;
+     - an OPTIONAL becomes the union, over the left assignments, of the left join with the union of the compatible
+       right assignments;
+     - a pattern becomes the union of its sources.
+   - `sources`, as FedX does: the plan of the query, with every pattern sent to the union of its sources over all
+     the assignments, which Comunica then optimizes as a whole, as it does stock's plan (join order, bind joins,
+     LIMIT). It evaluates every combination of the sources of the patterns; a combination that no assignment allows
+     has no solution, since the selection keeps every combination with a solution, so both plans give the same
+     solutions with the same multiplicities.
 
    The following optimize actors still run on the plan (join-bgp, filter-pushdown, group-sources...).
 

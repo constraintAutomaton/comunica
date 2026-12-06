@@ -22,6 +22,7 @@
             "refine": true,
             "conditions": false,
             "ask": true,
+            "plan": "assignments",
             "beforeActors": [
               {
                 "@id": "urn:comunica:default:optimize-query-operation/actors#join-bgp"

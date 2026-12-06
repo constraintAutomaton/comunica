@@ -22,6 +22,8 @@ import type { IPruningTrace } from './Trace';
 
 export interface ISourceSelectionStatistics {
   strategy: string;
+  /** The plan built from the assignments, when the strategy ran. */
+  plan?: string;
   /** Why the exhaustive assignment was used instead, if it was. */
   fallback?: string;
   planningTime: number;
@@ -66,6 +68,7 @@ export class ActorOptimizeQueryOperationResultAwareSourceSelection
   public readonly refine: boolean;
   public readonly conditions: boolean;
   public readonly ask: boolean;
+  public readonly plan: string;
 
   public constructor(args: IActorOptimizeQueryOperationResultAwareSourceSelectionArgs) {
     super(args);
@@ -73,6 +76,7 @@ export class ActorOptimizeQueryOperationResultAwareSourceSelection
     this.refine = args.refine;
     this.conditions = args.conditions;
     this.ask = args.ask;
+    this.plan = args.plan;
   }
 
   public override async run(action: IActionOptimizeQueryOperation): Promise<IActorOptimizeQueryOperationOutput> {
@@ -111,7 +115,10 @@ export class ActorOptimizeQueryOperationResultAwareSourceSelection
     }
     const { assignments, statistics: counters, trace } = selection.value;
     const factory = new AlgebraFactory(action.context.getSafe(KeysInitQuery.dataFactory));
-    const operation = new PlanBuilder(factory, analysis, sources).build(action.operation, assignments);
+    if (this.plan !== 'assignments' && this.plan !== 'sources') {
+      throw new Error(`unknown plan ${this.plan}`);
+    }
+    const operation = new PlanBuilder(factory, analysis, sources, this.plan).build(action.operation, assignments);
     const selected = analysis.patterns.map((_, index) => [ ...new Set(assignments
       .map(assignment => assignment[index])
       .filter(source => source !== undefined)
@@ -119,6 +126,7 @@ export class ActorOptimizeQueryOperationResultAwareSourceSelection
       .map(source => sourceUrl(sources[source])!)) ].sort());
     statistics?.push({
       strategy: this.strategy,
+      plan: this.plan,
       planningTime: performance.now() - start,
       patterns: analysis.patterns.length,
       assignments: assignments.length,
@@ -173,4 +181,10 @@ export interface IActorOptimizeQueryOperationResultAwareSourceSelectionArgs exte
    * @default {false}
    */
   ask: boolean;
+  /**
+   * The plan built from the assignments (\`PlanBuilder\`): \`assignments\`, the union over the assignments of their
+   * plans, as FedUP does, or \`sources\`, the plan of the query with every pattern sent to the union of its sources.
+   * @default {assignments}
+   */
+  plan: string;
 }

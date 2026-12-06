@@ -11,7 +11,20 @@ import type { QueryAnalysis } from './QueryAnalysis';
 export type Assignment = readonly (number | undefined)[];
 
 /**
- * Builds the federated plan of a query from its source assignments, as FedUP's `SA2FedQPL` does:
+ * How the plan uses the assignments:
+ * - `assignments`: the union over the assignments of their plans, as FedUP's `SA2FedQPL` does, which keeps the
+ *   combinations of sources that the selection allows only;
+ * - `sources`: the plan of the query with every pattern sent to the union of its sources, as FedX does and as stock
+ *   Comunica does with every source, which Comunica then optimizes as a whole (join order, bind joins, LIMIT).
+ *   It evaluates every combination of the sources of the patterns, a superset of the assignments; a combination
+ *   that no assignment allows has no solution, since the selection keeps every combination with a solution, so
+ *   both plans give the same solutions with the same multiplicities.
+ */
+export type PlanMode = 'assignments' | 'sources';
+
+/**
+ * Builds the federated plan of a query from its source assignments; with the mode \`assignments\`, as FedUP's
+ * \`SA2FedQPL\` does:
  * - a join (or BGP) becomes the union, over the distinct assignments of its key patterns, of the join of its
  *   inputs planned with the assignments of that combination (the `mu{mj{...}}` plan);
  * - a left join becomes the union, over the distinct assignments of the key patterns of its left input, of the
@@ -20,13 +33,15 @@ export type Assignment = readonly (number | undefined)[];
  * - a union keeps its branches, and a pattern alone becomes the union of its sources;
  * - the other operations keep their place.
  *
- * An operation without any assignment becomes an empty VALUES, which has no solution.
+ * An operation without any assignment becomes an empty VALUES, which has no solution. With the mode \`sources\`, every
+ * operation is planned with all the assignments, so that a pattern becomes the union of all its sources.
  */
 export class PlanBuilder {
   public constructor(
     private readonly factory: AlgebraFactory,
     private readonly analysis: QueryAnalysis,
     private readonly sources: IQuerySourceWrapper[],
+    private readonly mode: PlanMode = 'assignments',
   ) {}
 
   public build(operation: Algebra.Operation, assignments: readonly Assignment[]): Algebra.Operation {
@@ -71,6 +86,9 @@ export class PlanBuilder {
     assignments: readonly Assignment[],
     plan: (group: readonly Assignment[]) => Algebra.Operation,
   ): Algebra.Operation {
+    if (this.mode === 'sources') {
+      return assignments.length === 0 ? this.union([]) : plan(assignments);
+    }
     const patterns = this.analysis.keyPatterns(key);
     const groups = new Map<string, Assignment[]>();
     for (const assignment of assignments) {

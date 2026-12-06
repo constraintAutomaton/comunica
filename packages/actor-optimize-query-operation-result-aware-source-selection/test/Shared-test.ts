@@ -115,6 +115,30 @@ describe('PlanBuilder', () => {
   });
 });
 
+describe('PlanBuilder with the plan sources', () => {
+  it('joins the union of the sources of every pattern, over all the assignments', () => {
+    const operation = parse(`${PREFIXES} SELECT * WHERE { ?x foaf:name ?a . ?x foaf:age ?b }`);
+    const plan = new PlanBuilder(AF, analyzed(operation), SOURCES, 'sources')
+      .build(operation, [[ 0, 1 ], [ 0, 2 ], [ 0, 1 ]]);
+    expect(describe_(plan)).toEqual({ join: [ 'a@http://e0/', { union: [ 'b@http://e1/', 'b@http://e2/' ]}]});
+  });
+
+  it('left joins the union of the left sources with the union of the right sources', () => {
+    const operation = parse(`${PREFIXES} SELECT * WHERE { ?x foaf:name ?a OPTIONAL { ?x foaf:age ?b } }`);
+    const plan = new PlanBuilder(AF, analyzed(operation), SOURCES, 'sources')
+      .build(operation, [[ 0, 1 ], [ 0, 2 ], [ 1, undefined ]]);
+    expect(describe_(plan)).toEqual({ leftjoin: [
+      { union: [ 'a@http://e0/', 'a@http://e1/' ]},
+      { union: [ 'b@http://e1/', 'b@http://e2/' ]},
+    ]});
+  });
+
+  it('plans nothing without assignments', () => {
+    const operation = parse(`${PREFIXES} SELECT * WHERE { ?x foaf:name ?a . ?x foaf:age ?b }`);
+    expect(describe_(new PlanBuilder(AF, analyzed(operation), SOURCES, 'sources').build(operation, []))).toBe('empty');
+  });
+});
+
 describe('FedUP', () => {
   it('summarizes IRIs as java.net.URI does, and literals as "any"', () => {
     expect(summarizeIri('http://user@Host.org:80/x')).toBe('http://Host.org');
