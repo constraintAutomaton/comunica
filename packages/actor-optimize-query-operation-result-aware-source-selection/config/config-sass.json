@@ -21,6 +21,7 @@
             "strategy": "sass",
             "refine": true,
             "conditions": true,
+            "ask": false,
             "beforeActors": [
               {
                 "@id": "urn:comunica:default:optimize-query-operation/actors#join-bgp"

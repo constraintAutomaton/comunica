@@ -1,9 +1,10 @@
 import { Algebra, AlgebraFactory } from '@comunica/utils-algebra';
 import { getOperationSource } from '@comunica/utils-query-operation';
 import { DO_NOT_CARE, summarizeIri } from 'shex_to_summary';
-import { askable, summarizedTerm } from '../lib/FedUpStrategy';
+import { summarizedTerm } from '../lib/FedUpStrategy';
 import { PlanBuilder } from '../lib/PlanBuilder';
 import { QueryAnalysis } from '../lib/QueryAnalysis';
+import { askable } from '../lib/QueryTimeAsk';
 import { sparqlTerm, summaryQuery } from '../lib/SummaryQuery';
 import { analyzed, DF, parse, PREFIXES, source } from './helpers';
 

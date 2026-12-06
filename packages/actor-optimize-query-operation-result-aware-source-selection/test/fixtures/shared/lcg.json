@@ -1,0 +1,232 @@
+{
+  "lcgs": [
+    {
+      "iri": "urn:sass:lcg:80bc0300158ea18b",
+      "level": "coarse",
+      "shape": "http://example.org/UserShape",
+      "alternative": null,
+      "subject": "urn:sass:region:bb2791313c5e95b4",
+      "endpoints": [
+        "http://e1.example/sparql"
+      ],
+      "triples": [
+        "<urn:sass:region:bb2791313c5e95b4> <http://example.org/hobby> <urn:sass:region:b5949e0448cc031e>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/User>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/age> <urn:sass:id:66105e8a387e4285>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/familyName> <urn:sass:id:40140dfeffc9897f>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/givenName> <urn:sass:id:40140dfeffc9897f>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:id:57961078cf583d6d>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:region:b5949e0448cc031e>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:region:bb2791313c5e95b4>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:region:c174cf863c021dcd>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/name> <urn:sass:id:4db522f6fbd729f8>"
+      ],
+      "identifiers": [
+        "urn:sass:id:40140dfeffc9897f",
+        "urn:sass:id:4db522f6fbd729f8",
+        "urn:sass:id:57961078cf583d6d",
+        "urn:sass:id:66105e8a387e4285"
+      ]
+    },
+    {
+      "iri": "urn:sass:lcg:29b3c3721d4a1477",
+      "level": "refined",
+      "shape": "http://example.org/UserShape",
+      "alternative": 0,
+      "subject": "urn:sass:region:bb2791313c5e95b4",
+      "endpoints": [
+        "http://e1.example/sparql"
+      ],
+      "triples": [
+        "<urn:sass:region:bb2791313c5e95b4> <http://example.org/hobby> <urn:sass:region:b5949e0448cc031e>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/User>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/age> <urn:sass:id:66105e8a387e4285>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:id:57961078cf583d6d>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:region:b5949e0448cc031e>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:region:bb2791313c5e95b4>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:region:c174cf863c021dcd>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/name> <urn:sass:id:4db522f6fbd729f8>"
+      ],
+      "identifiers": [
+        "urn:sass:id:4db522f6fbd729f8",
+        "urn:sass:id:57961078cf583d6d",
+        "urn:sass:id:66105e8a387e4285"
+      ]
+    },
+    {
+      "iri": "urn:sass:lcg:d870a730a131b2cd",
+      "level": "refined",
+      "shape": "http://example.org/UserShape",
+      "alternative": 1,
+      "subject": "urn:sass:region:bb2791313c5e95b4",
+      "endpoints": [
+        "http://e1.example/sparql"
+      ],
+      "triples": [
+        "<urn:sass:region:bb2791313c5e95b4> <http://example.org/hobby> <urn:sass:region:b5949e0448cc031e>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/User>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/age> <urn:sass:id:66105e8a387e4285>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/familyName> <urn:sass:id:40140dfeffc9897f>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/givenName> <urn:sass:id:40140dfeffc9897f>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:id:57961078cf583d6d>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:region:b5949e0448cc031e>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:region:bb2791313c5e95b4>",
+        "<urn:sass:region:bb2791313c5e95b4> <http://xmlns.com/foaf/0.1/knows> <urn:sass:region:c174cf863c021dcd>"
+      ],
+      "identifiers": [
+        "urn:sass:id:40140dfeffc9897f",
+        "urn:sass:id:57961078cf583d6d",
+        "urn:sass:id:66105e8a387e4285"
+      ]
+    },
+    {
+      "iri": "urn:sass:lcg:cabfb2661b1d9814",
+      "level": "coarse",
+      "shape": "http://example.org/HobbyShape",
+      "alternative": null,
+      "subject": "urn:sass:region:b5949e0448cc031e",
+      "endpoints": [
+        "http://e1.example/sparql",
+        "http://e2.example/sparql"
+      ],
+      "triples": [
+        "<urn:sass:region:b5949e0448cc031e> <http://example.org/category> \"game\"",
+        "<urn:sass:region:b5949e0448cc031e> <http://example.org/category> \"sport\"",
+        "<urn:sass:region:b5949e0448cc031e> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Hobby>",
+        "<urn:sass:region:b5949e0448cc031e> <http://xmlns.com/foaf/0.1/name> <urn:sass:id:40140dfeffc9897f>"
+      ],
+      "identifiers": [
+        "urn:sass:id:40140dfeffc9897f"
+      ]
+    },
+    {
+      "iri": "urn:sass:lcg:f2e5acaab404ce50",
+      "level": "refined",
+      "shape": "http://example.org/HobbyShape",
+      "alternative": 0,
+      "subject": "urn:sass:region:b5949e0448cc031e",
+      "endpoints": [
+        "http://e1.example/sparql",
+        "http://e2.example/sparql"
+      ],
+      "triples": [
+        "<urn:sass:region:b5949e0448cc031e> <http://example.org/category> \"game\"",
+        "<urn:sass:region:b5949e0448cc031e> <http://example.org/category> \"sport\"",
+        "<urn:sass:region:b5949e0448cc031e> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Hobby>",
+        "<urn:sass:region:b5949e0448cc031e> <http://xmlns.com/foaf/0.1/name> <urn:sass:id:40140dfeffc9897f>"
+      ],
+      "identifiers": [
+        "urn:sass:id:40140dfeffc9897f"
+      ]
+    },
+    {
+      "iri": "urn:sass:lcg:eb82ca60ba037307",
+      "level": "coarse",
+      "shape": "http://example.org/ClubShape",
+      "alternative": null,
+      "subject": "urn:sass:region:c174cf863c021dcd",
+      "endpoints": [
+        "http://e2.example/sparql"
+      ],
+      "triples": [
+        "<urn:sass:region:c174cf863c021dcd> <http://example.org/member> <urn:sass:region:bb2791313c5e95b4>",
+        "<urn:sass:region:c174cf863c021dcd> <http://example.org/practices> <urn:sass:region:b5949e0448cc031e>",
+        "<urn:sass:region:c174cf863c021dcd> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Club>"
+      ],
+      "identifiers": []
+    },
+    {
+      "iri": "urn:sass:lcg:26971b6b19d636ca",
+      "level": "refined",
+      "shape": "http://example.org/ClubShape",
+      "alternative": 0,
+      "subject": "urn:sass:region:c174cf863c021dcd",
+      "endpoints": [
+        "http://e2.example/sparql"
+      ],
+      "triples": [
+        "<urn:sass:region:c174cf863c021dcd> <http://example.org/member> <urn:sass:region:bb2791313c5e95b4>",
+        "<urn:sass:region:c174cf863c021dcd> <http://example.org/practices> <urn:sass:region:b5949e0448cc031e>",
+        "<urn:sass:region:c174cf863c021dcd> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Club>"
+      ],
+      "identifiers": []
+    }
+  ],
+  "identifiers": {
+    "urn:sass:id:40140dfeffc9897f": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "datatype": "http://www.w3.org/2001/XMLSchema#string"
+        }
+      }
+    ],
+    "urn:sass:id:4db522f6fbd729f8": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "nodeKind": "literal"
+        }
+      }
+    ],
+    "urn:sass:id:57961078cf583d6d": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "nodeKind": "iri"
+        }
+      }
+    ],
+    "urn:sass:id:66105e8a387e4285": [
+      {
+        "kind": "constraint",
+        "constraint": {
+          "type": "NodeConstraint",
+          "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+          "maxinclusive": 150
+        }
+      }
+    ]
+  },
+  "regions": [
+    {
+      "iri": "urn:sass:region:b5949e0448cc031e",
+      "shapes": [
+        "http://example.org/HobbyShape"
+      ]
+    },
+    {
+      "iri": "urn:sass:region:bb2791313c5e95b4",
+      "shapes": [
+        "http://example.org/UserShape"
+      ]
+    },
+    {
+      "iri": "urn:sass:region:c174cf863c021dcd",
+      "shapes": [
+        "http://example.org/ClubShape"
+      ]
+    }
+  ],
+  "entities": {
+    "http://example.org/UserShape": [
+      {
+        "prefix": "http://e1.example/user/"
+      }
+    ],
+    "http://example.org/HobbyShape": [
+      {
+        "prefix": "http://e2.example/hobby/"
+      }
+    ],
+    "http://example.org/ClubShape": [
+      {
+        "prefix": "http://e2.example/club/"
+      }
+    ]
+  },
+  "blankShapes": []
+}

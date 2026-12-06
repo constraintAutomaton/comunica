@@ -1,14 +1,14 @@
-import { KeysHttp } from '@comunica/context-entries';
 import type { IActionContext, IQuerySourceWrapper } from '@comunica/types';
 import type { Algebra } from '@comunica/utils-algebra';
 import type * as RDF from '@rdfjs/types';
 import type { SafePromise } from 'result-interface';
-import { error, isError, result } from 'result-interface';
+import { isError, result } from 'result-interface';
 import { summarizeIri } from 'shex_to_summary';
 import type { ISourceSelection, ISourceSelectionStrategy } from './ISourceSelectionStrategy';
-import { assignmentKey, sourceIndexes, sourceUrl } from './ISourceSelectionStrategy';
+import { assignmentKey, sourceIndexes } from './ISourceSelectionStrategy';
 import type { Assignment } from './PlanBuilder';
 import type { QueryAnalysis } from './QueryAnalysis';
+import { askPatterns } from './QueryTimeAsk';
 import { graphVariable, sparqlTerm, summaryQuery } from './SummaryQuery';
 import { evaluateEach, isSummaryLoaded, loadSummary } from './SummaryStore';
 import type { IPruningTrace } from './Trace';
@@ -26,9 +26,16 @@ import { PruningTrace } from './Trace';
  *
  * One deviation: an ASK query that fails keeps the endpoint (FedUP drops it), which keeps the selection sound. The
  * failed ASK queries are counted in the statistics (`askErrors`).
+ *
+ * Without `ask`, no ASK query is sent and the selection relies on the summary alone, to compare the summary of FedUP
+ * with the shape index of SASS on the same footing.
  */
 export class FedUpStrategy implements ISourceSelectionStrategy {
-  public constructor(private readonly summaryPath: string, private readonly trace = false) {}
+  public constructor(
+    private readonly summaryPath: string,
+    private readonly trace = false,
+    private readonly ask = true,
+  ) {}
 
   public async select(
     operation: Algebra.Operation,
@@ -44,7 +51,9 @@ export class FedUpStrategy implements ISourceSelectionStrategy {
       return store;
     }
     const indexes = sourceIndexes(sources);
-    const { asked, errors } = await this.ask(analysis, sources, context);
+    const { asked, errors } = this.ask ?
+      await askPatterns(analysis, sources, context) :
+        { asked: new Map<number, string[]>(), errors: 0 };
     const query = summaryQuery(operation, analysis, {
       term: (term, position) => position === 'predicate' ? sparqlTerm(term) : summarizedTerm(term),
       graphs: pattern => asked.get(pattern),
@@ -70,14 +79,13 @@ export class FedUpStrategy implements ISourceSelectionStrategy {
         // The selection that loads the summary records how long it took.
         ...fresh ? { summaryLoadTime: loadTime } : {},
         summarySolutions: solutions,
-        askQueries: [ ...asked.values() ].length * sources.length,
-        askErrors: errors,
+        ...this.ask ? { askQueries: [ ...asked.values() ].length * sources.length, askErrors: errors } : {},
       },
       ...this.trace ? { trace: this.traced(analysis, sources, asked, assignments) } : {},
     });
   }
 
-  /** The pairs removed by the ASK queries, then by the summary. */
+  /** The pairs removed by the ASK queries, when they are sent, then by the summary. */
   private traced(
     analysis: QueryAnalysis,
     sources: readonly IQuerySourceWrapper[],
@@ -86,6 +94,10 @@ export class FedUpStrategy implements ISourceSelectionStrategy {
   ): IPruningTrace {
     const trace = new PruningTrace(analysis, sources);
     const exhaustive = trace.exhaustive();
+    if (!this.ask) {
+      trace.stage('summary', exhaustive, trace.pairs(assignments), [], 'summary');
+      return trace.result();
+    }
     const afterAsk = new Set([ ...exhaustive ].filter((pair) => {
       const [ pattern, url ] = [ Number(pair.slice(0, pair.indexOf(' '))), pair.slice(pair.indexOf(' ') + 1) ];
       return asked.get(pattern)?.includes(url) ?? true;
@@ -93,65 +105,6 @@ export class FedUpStrategy implements ISourceSelectionStrategy {
     trace.stage('ask', exhaustive, afterAsk, [], 'ask');
     trace.stage('summary', afterAsk, trace.pairs(assignments), [], 'summary');
     return trace.result();
-  }
-
-  /** The endpoints that have a match for every pattern that FedUP asks about. */
-  private async ask(
-    analysis: QueryAnalysis,
-    sources: readonly IQuerySourceWrapper[],
-    context: IActionContext,
-  ): Promise<{ asked: Map<number, string[]>; errors: number }> {
-    const fetch = context.get(KeysHttp.fetch) ?? globalThis.fetch;
-    const asked = new Map<number, string[]>();
-    let errors = 0;
-    await Promise.all(analysis.patterns.map(async(pattern, index) => {
-      if (!askable(pattern)) {
-        return;
-      }
-      const query = `ASK { ${sparqlTerm(pattern.subject)} ${sparqlTerm(pattern.predicate)} ${sparqlTerm(pattern.object)} }`;
-      const answers = await Promise.all(sources.map(async(source) => {
-        const url = sourceUrl(source);
-        if (url === undefined) {
-          return [];
-        }
-        const answer = await askEndpoint(fetch, url, query);
-        if (isError(answer)) {
-          // A failed ASK query keeps the endpoint.
-          errors++;
-          return [ url ];
-        }
-        return answer.value ? [ url ] : [];
-      }));
-      asked.set(index, answers.flat());
-    }));
-    return { asked, errors };
-  }
-}
-
-/** Whether FedUP asks about a pattern: a variable subject and an IRI object, or the reverse. */
-export function askable(pattern: Algebra.Pattern): boolean {
-  const variable = (term: RDF.Term): boolean => term.termType === 'Variable' || term.termType === 'BlankNode';
-  return (variable(pattern.subject) && pattern.object.termType === 'NamedNode') ||
-    (pattern.subject.termType === 'NamedNode' && variable(pattern.object));
-}
-
-/** The answer of an endpoint to an ASK query; it never rejects, and gives an error when the query fails. */
-async function askEndpoint(fetch: typeof globalThis.fetch, url: string, query: string): SafePromise<boolean> {
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/x-www-form-urlencoded',
-        accept: 'application/sparql-results+json',
-      },
-      body: new URLSearchParams({ query }).toString(),
-    });
-    if (!response.ok) {
-      return error(new Error(`${url} answered ${response.status}`));
-    }
-    return result((<{ boolean: boolean }> await response.json()).boolean);
-  } catch (cause: unknown) {
-    return error(<Error> cause);
   }
 }
 

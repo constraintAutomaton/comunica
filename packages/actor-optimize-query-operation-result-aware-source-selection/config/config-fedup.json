@@ -21,6 +21,7 @@
             "strategy": "fedup",
             "refine": false,
             "conditions": false,
+            "ask": true,
             "beforeActors": [
               {
                 "@id": "urn:comunica:default:optimize-query-operation/actors#join-bgp"

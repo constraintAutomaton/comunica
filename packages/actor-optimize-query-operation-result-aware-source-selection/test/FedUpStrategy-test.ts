@@ -52,6 +52,26 @@ describe('FedUpStrategy', () => {
     });
   });
 
+  it('without the ASK step, sends no ASK query and relies on the summary alone', async() => {
+    const operation = parse(QUERY);
+    const context = new ActionContext({
+      [KeysHttp.fetch.name]: fetcher(() => Promise.reject(new Error('unexpected'))),
+    });
+    await expect(new FedUpStrategy(SUMMARY, true, false).select(operation, analyzed(operation), SOURCES, context))
+      .resolves.toBeResult({
+      // The summary tells without asking that e1 has no `knows`.
+        assignments: [[ 0, 0 ]],
+        statistics: { summarySolutions: 1 },
+        trace: {
+          patterns: [ '?x <http://p.org/name> ?n', '?x <http://p.org/knows> <http://b.org/z>' ],
+          exhaustivePairs: 6,
+          stages: [
+            { stage: 'summary', pairsIn: 6, pairsOut: 2, removedPairs: [ '0 http://e1/', '0 http://e2/', '1 http://e1/', '1 http://e2/' ], causes: { summary: 4 }, removed: [], removedTotal: 0 },
+          ],
+        },
+      });
+  });
+
   it('drops a summary graph that is not a source of the query, and needs no fetch without asked patterns', async() => {
     const operation = parse('SELECT * WHERE { ?x <http://p.org/name> ?n }');
     await expect(new FedUpStrategy(SUMMARY).select(operation, analyzed(operation), SOURCES, new ActionContext()))

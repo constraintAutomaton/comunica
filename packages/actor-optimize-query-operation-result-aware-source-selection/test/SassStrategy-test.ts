@@ -1,4 +1,6 @@
 import { join } from 'node:path';
+import { KeysHttp } from '@comunica/context-entries';
+import { ActionContext } from '@comunica/core';
 import { isError } from 'result-interface';
 import { Rewriting, SassStrategy } from '../lib/SassStrategy';
 import type { IPruningTrace } from '../lib/Trace';
@@ -244,5 +246,106 @@ describe('SassStrategy equalities between the fresh variables of a variable', ()
     expect(assignments).toEqual([[ 0, 0 ]]);
     expect(trace!.stages.at(-1)!.causes).toEqual({ 's3:equality ?v': 1 });
     expect(trace!.stages.at(-1)!.removedPairs).toEqual([ `1 ${E2}` ]);
+  });
+});
+
+describe('the query-time ASK step', () => {
+  // The LCGs of the paper, with ex:HobbyShape stored by both e1 and e2.
+  const SHARED = join(__dirname, 'fixtures', 'shared');
+
+  /** A fetch answering the ASK queries with \`answer(endpoint, query)\`, which throws for a failed query. */
+  function fetcher(answer: (endpoint: string, query: string) => boolean): typeof fetch {
+    return <typeof fetch> (async(input: string, init: RequestInit) => {
+      const query = new URLSearchParams(<string> init.body).get('query')!;
+      return new Response(JSON.stringify({ boolean: answer(input, query) }), { status: 200 });
+    });
+  }
+
+  async function ask(
+    folder: string,
+    query: string,
+    answer: (endpoint: string, query: string) => boolean,
+    options: { conditions?: boolean; trace?: boolean } = {},
+  ): Promise<unknown> {
+    const operation = parse(`${PREFIXES} ${query}`);
+    const selection = await new SassStrategy(folder, {
+      refine: true,
+      conditions: options.conditions ?? true,
+      ask: true,
+      trace: options.trace ?? false,
+    }).select(operation, analyzed(operation), SOURCES, new ActionContext({ [KeysHttp.fetch.name]: fetcher(answer) }));
+    if (isError(selection)) {
+      throw selection.error;
+    }
+    const { summaryLoadTime: _loadTime, ...statistics } = selection.value.statistics;
+    return { assignments: selection.value.assignments, statistics, trace: selection.value.trace };
+  }
+
+  it('expands an LCG shared by two endpoints to the one whose ASK query answers true only', async() => {
+    await expect(ask(SHARED, 'SELECT * WHERE { ?h a ex:Hobby }', endpoint => endpoint === E2, { trace: true }))
+      .resolves.toEqual({
+        assignments: [[ 1 ]],
+        statistics: {
+          askQueries: 2,
+          askErrors: 0,
+          s1Solutions: 1,
+          s1Assignments: 1,
+          s2Solutions: 1,
+          s2Assignments: 1,
+          s3Assignments: 1,
+          s3RemovedSolutions: 0,
+        },
+        trace: {
+          patterns: [ '?h <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Hobby>' ],
+          exhaustivePairs: 2,
+          stages: [
+            { stage: 'ask', pairsIn: 2, pairsOut: 1, removedPairs: [ `0 ${E1}` ], causes: { ask: 1 }, removed: [], removedTotal: 0 },
+            ...[ 's1', 's1-conditionTwo', 's2', 's2-conditionTwo', 's3' ].map(stage =>
+              ({ stage, pairsIn: 1, pairsOut: 1, removedPairs: [], causes: {}, removed: [], removedTotal: 0 })),
+          ],
+        },
+      });
+  });
+
+  it('keeps an endpoint whose ASK query fails', async() => {
+    await expect(ask(SHARED, 'SELECT * WHERE { ?h a ex:Hobby }', (endpoint) => {
+      if (endpoint === E1) {
+        throw new Error('down');
+      }
+      return true;
+    })).resolves.toEqual({
+      assignments: [[ 0 ], [ 1 ]],
+      statistics: {
+        askQueries: 2,
+        askErrors: 1,
+        s1Solutions: 1,
+        s1Assignments: 2,
+        s2Solutions: 1,
+        s2Assignments: 2,
+        s3Assignments: 2,
+        s3RemovedSolutions: 0,
+      },
+      trace: undefined,
+    });
+  });
+
+  it('leaves an optional part that no endpoint has unmatched, instead of removing the solution', async() => {
+    const query = 'SELECT * WHERE { ?u a ex:User OPTIONAL { ?u ex:hobby ?h . ?h a ex:Hobby } }';
+    await expect(ask(FOLDER, query, (endpoint, sent) => endpoint === E1 && sent.includes('User')))
+      .resolves.toEqual({
+        assignments: [[ 0, undefined, undefined ]],
+        statistics: {
+          askQueries: 4,
+          askErrors: 0,
+          s1Solutions: 1,
+          s1Assignments: 1,
+          // The two alternatives of ex:UserShape, two refined LCGs.
+          s2Solutions: 2,
+          s2Assignments: 1,
+          s3Assignments: 1,
+          s3RemovedSolutions: 0,
+        },
+        trace: undefined,
+      });
   });
 });

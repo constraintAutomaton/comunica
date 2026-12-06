@@ -11,6 +11,7 @@ import { assignmentKey, sourceIndexes } from './ISourceSelectionStrategy';
 import { LcgSummary } from './LcgSummary';
 import type { Assignment } from './PlanBuilder';
 import type { QueryAnalysis } from './QueryAnalysis';
+import { askPatterns } from './QueryTimeAsk';
 import type { Position } from './SummaryQuery';
 import { graphVariable, sparqlTerm, summaryQuery, variableName } from './SummaryQuery';
 import { evaluate, evaluateEach } from './SummaryStore';
@@ -21,6 +22,11 @@ export interface ISassOptions {
   refine: boolean;
   /** Whether to run the third stage, the conditions removed by the rewriting. */
   conditions: boolean;
+  /**
+   * Whether to send the query-time ASK queries of FedUP first (\`QueryTimeAsk\`): every pattern asked about is then
+   * restricted, in every stage, to the endpoints that may have a match, and to the LCGs of these endpoints.
+   */
+  ask?: boolean;
   /** Whether to record what each stage prunes. */
   trace?: boolean;
 }
@@ -152,6 +158,8 @@ interface IStageInput {
   filters: MandatoryFilter[];
   variables: string[];
   constants: RestrictedConstant[];
+  /** For each pattern asked about by the ASK step, the endpoints that may have a match. */
+  asked: Map<number, Set<number>>;
   trace?: PruningTrace;
 }
 
@@ -178,7 +186,7 @@ export class SassStrategy implements ISourceSelectionStrategy {
     operation: Algebra.Operation,
     analysis: QueryAnalysis,
     sources: readonly IQuerySourceWrapper[],
-    _context: IActionContext,
+    context: IActionContext,
   ): SafePromise<ISourceSelection> {
     const trace = this.options.trace ? new PruningTrace(analysis, sources) : undefined;
     const fresh = !SassStrategy.summaries.has(this.folder);
@@ -198,6 +206,16 @@ export class SassStrategy implements ISourceSelectionStrategy {
 
     const checker = new ConditionChecker(summary);
     const constants = this.options.conditions ? representations(rewriting, summary, checker) : [];
+    // The ASK step, by source index: an ASK query that fails keeps its endpoint.
+    const asked = new Map<number, Set<number>>();
+    if (this.options.ask) {
+      const answers = await askPatterns(analysis, sources, context);
+      for (const [ pattern, urls ] of answers.asked) {
+        asked.set(pattern, new Set(urls.map(url => indexes.get(url)!)));
+      }
+      statistics.askQueries = answers.asked.size * sources.length;
+      statistics.askErrors = answers.errors;
+    }
     const input: IStageInput = {
       operation,
       analysis,
@@ -208,14 +226,23 @@ export class SassStrategy implements ISourceSelectionStrategy {
       filters,
       variables,
       constants,
+      asked,
       trace,
     };
     // The third stage checks each solution of the last stage over the LCGs as it is produced.
     const { conditions, refine } = this.options;
     const s1 = await this.pass(summary.coarse, input, conditions && !refine, refine);
     if (trace) {
+      let before = trace.exhaustive();
+      if (this.options.ask) {
+        const removed = new Set([ ...asked ].flatMap(([ pattern, kept ]) => sources.map((_, source) => source)
+          .filter(source => !kept.has(source)).map(source => trace.pair(pattern, source))));
+        const afterAsk = new Set([ ...before ].filter(pair => !removed.has(pair)));
+        trace.stage('ask', before, afterAsk, [], 'ask');
+        before = afterAsk;
+      }
       const pruned = await this.constantPruning(summary, rewriting, constants, indexes, trace);
-      this.traceExpansion(trace, 's1', trace.exhaustive(), s1, pair => pruned.get(pair) ?? 'summary');
+      this.traceExpansion(trace, 's1', before, s1, pair => pruned.get(pair) ?? 'summary');
     }
     statistics.s1Solutions = s1.solutions;
     statistics.s1Assignments = s1.assignments.size;
@@ -331,7 +358,7 @@ export class SassStrategy implements ISourceSelectionStrategy {
     };
     const query = summaryQuery(input.operation, analysis, {
       term: (term, position, pattern) => rewriting.term(term, position, pattern),
-      graphs: allowed === undefined ? undefined : pattern => [ ...allowed[pattern] ].sort(),
+      graphs: pattern => this.graphs(allowed === undefined ? 'coarse' : 'refined', input, pattern, allowed?.[pattern]),
       restrictions: pattern => constants.flatMap(({ occurrences, terms }) => occurrences
         .filter(occurrence => occurrence.pattern === pattern)
         .map(occurrence => <[string, string[]]> [ occurrence.name, terms ])),
@@ -374,17 +401,40 @@ export class SassStrategy implements ISourceSelectionStrategy {
   }
 
   /**
+   * The LCGs of the store that a pattern may be matched in, or undefined for every LCG: those \`allowed\` by the
+   * previous stage, and, for a pattern asked about by the ASK step, those with an endpoint that may have a match.
+   * The restriction is part of the summary query, so that an OPTIONAL pattern that no endpoint has stays unmatched,
+   * as in the data, instead of removing the solution.
+   */
+  private graphs(
+    level: 'coarse' | 'refined',
+    input: IStageInput,
+    pattern: number,
+    allowed: Set<string> | undefined,
+  ): string[] | undefined {
+    const endpoints = input.asked.get(pattern);
+    if (endpoints === undefined) {
+      return allowed === undefined ? undefined : [ ...allowed ].sort();
+    }
+    const candidates = allowed ??
+      [ ...input.summary.lcgs.values() ].filter(lcg => lcg.level === level).map(lcg => lcg.iri);
+    return [ ...candidates ].filter(lcg => input.summary.lcgs.get(lcg)!.endpoints
+      .some(endpoint => endpoints.has(input.indexes.get(endpoint)!))).sort();
+  }
+
+  /**
    * The assignments of a solution `(μ, λ)` kept by condition (ii): each LCG `ℓ` of a pattern is expanded to the
    * endpoints `E(ℓ)` that are sources of the query, and condition (ii) is checked on the mandatory patterns.
    */
   private expand(solution: LcgSolution, input: IStageInput, pass: IStagePass): Assignment[] {
-    const { analysis, rewriting, summary, indexes, trace } = input;
+    const { analysis, rewriting, summary, indexes, asked, trace } = input;
     let expanded: (number | undefined)[][] = [[]];
-    for (const lcg of solution.lcgs) {
+    for (const [ pattern, lcg ] of solution.lcgs.entries()) {
+      // An LCG shared by several endpoints is expanded to those that the ASK step kept only.
       const endpoints = lcg === undefined ?
           [ undefined ] :
         summary.lcgs.get(lcg)!.endpoints.map(endpoint => indexes.get(endpoint))
-          .filter(source => source !== undefined);
+          .filter(source => source !== undefined && (asked.get(pattern)?.has(source) ?? true));
       expanded = expanded.flatMap(prefix => endpoints.map(endpoint => [ ...prefix, endpoint ]));
     }
     const valid: Assignment[] = [];

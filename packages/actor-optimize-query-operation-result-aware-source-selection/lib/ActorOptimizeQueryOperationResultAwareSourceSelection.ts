@@ -65,12 +65,14 @@ export class ActorOptimizeQueryOperationResultAwareSourceSelection
   public readonly strategy: string;
   public readonly refine: boolean;
   public readonly conditions: boolean;
+  public readonly ask: boolean;
 
   public constructor(args: IActorOptimizeQueryOperationResultAwareSourceSelectionArgs) {
     super(args);
     this.strategy = args.strategy;
     this.refine = args.refine;
     this.conditions = args.conditions;
+    this.ask = args.ask;
   }
 
   public override async run(action: IActionOptimizeQueryOperation): Promise<IActorOptimizeQueryOperationOutput> {
@@ -135,9 +137,14 @@ export class ActorOptimizeQueryOperationResultAwareSourceSelection
   public createStrategy(summary: string, trace: boolean): Result<ISourceSelectionStrategy> {
     switch (this.strategy) {
       case 'fedup':
-        return result(new FedUpStrategy(summary, trace));
+        return result(new FedUpStrategy(summary, trace, this.ask));
       case 'sass':
-        return result(new SassStrategy(summary, { refine: this.refine, conditions: this.conditions, trace }));
+        return result(new SassStrategy(summary, {
+          refine: this.refine,
+          conditions: this.conditions,
+          ask: this.ask,
+          trace,
+        }));
       default:
         return error(new Error(`unknown source selection strategy ${this.strategy}`));
     }
@@ -160,4 +167,10 @@ export interface IActorOptimizeQueryOperationResultAwareSourceSelectionArgs exte
    * @default {true}
    */
   conditions: boolean;
+  /**
+   * Whether to send the query-time ASK queries of FedUP before the selection (`QueryTimeAsk`): every pattern with
+   * one IRI and one variable as subject and object is restricted to the endpoints that have a match.
+   * @default {false}
+   */
+  ask: boolean;
 }
