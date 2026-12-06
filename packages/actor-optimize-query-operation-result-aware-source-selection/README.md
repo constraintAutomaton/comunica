@@ -41,9 +41,13 @@ The configs in `config/` import the default config of `@comunica/config-query-sp
 | Config | Strategy | Stages |
 |--------|----------|--------|
 | `config-fedup.json` | `fedup` | ASK queries, then the summary |
-| `config-sass-s1.json` | `sass` | S1 |
-| `config-sass-s12.json` | `sass` | S1, S2 |
-| `config-sass.json` | `sass` | S1, S2, S3 |
+| `config-sass-s1.json` | `sass` | ASK queries, then S1 |
+| `config-sass-s12.json` | `sass` | ASK queries, then S1, S2 |
+| `config-sass.json` | `sass` | ASK queries, then S1, S2, S3 |
+
+Every config sends the query-time ASK queries of FedUP (`ask: true`, `QueryTimeAsk`): they check the constants of the
+query against the data, which no summary of bounded size holds, so both strategies are compared with the same step.
+The option can be turned off in a config, for a strategy relying on its summary alone.
 
 ```js
 import { QueryEngineFactory } from '@comunica/query-sparql';
@@ -66,7 +70,8 @@ The context entries are:
   - the planning time;
   - the number of assignments and of (pattern, source) pairs;
   - the sources of every pattern;
-  - the counters of the strategy (FedUP: `askQueries`, `askErrors`; SASS: the solutions and assignments per stage);
+  - the counters of the strategy: `askQueries` and `askErrors` when the ASK queries are sent, and for SASS the
+    solutions and assignments per stage;
   - `summaryLoadTime`, in the record of the selection that loaded the summary (once per process): reading
     the FedUP summary, or reading a shape index and building its LCGs. The planning time of that selection
     includes it.
@@ -117,6 +122,11 @@ subqueries and EXISTS.
 
 ### `sass` (`SassStrategy`, `ConditionChecker`)
 
+- **ASK queries**, with `ask`. The ASK step of FedUP above, shared (`QueryTimeAsk`): a pattern asked about is
+  restricted, in every stage, to the LCGs with an endpoint that answered true, within the summary query, so that an
+  OPTIONAL part that no endpoint has stays unmatched; an LCG shared by several endpoints is expanded to those that
+  answered true only.
+
 - **Rewriting.** Constants in subject or object position become `x_c`. The variables never in subject position
   become a fresh variable per object occurrence.
 - **S1.** Computes the solutions over the coarse LCGs. Each LCG `ℓ` is expanded to its endpoints `E(ℓ)`, then
@@ -166,12 +176,13 @@ after it, and attributes each removed pair to the cause of the first removed ass
 |----------|-------|--------|
 | `fedup` | `ask` | `ask`: the endpoint answered false |
 | `fedup` | `summary` | `summary`: no solution of the summary assigns the pair |
+| `sass` | `ask` | `ask`: the endpoint answered false (with `ask`) |
 | `sass` | `s1` | `summary`, or `s3:constant <c>` |
 | `sass` | `s1-conditionTwo`, `s2-conditionTwo` | `conditionTwo i j`: patterns `i` and `j` would use two LCGs |
 | `sass` | `s2` | `refined LCGs`: no solution over the refined LCGs |
 | `sass` | `s3` | `s3:equality ?v`, or `s3:filter <filter>` |
 
-The pairs of `s1` are those of the exhaustive assignment. The condition `x_c = c` restricts `x_c` inside the summary
+The pairs of `s1` are those of the exhaustive assignment, or those kept by `ask`. The condition `x_c = c` restricts `x_c` inside the summary
 query, so its pruning is measured on each pattern with a constant alone, without and with the restriction. A stage
 lists at most 200 removed assignments (`removed`) and counts all of them (`removedTotal`). The pruning of the ASK reach
 is the difference between two experiments, one with the LCGs built without it and one with.
