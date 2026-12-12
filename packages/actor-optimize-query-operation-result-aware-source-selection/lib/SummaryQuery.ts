@@ -101,6 +101,11 @@ function variablesOf(terms: string[]): string[] {
  * selected joins with nothing, so it is projected away inside the pattern (`SELECT DISTINCT` over its other
  * variables): the solutions of the summary query are the same, but its evaluation no longer multiplies the
  * matches of the pattern by the many terms of the summary such a variable can take.
+ *
+ * The graphs are restricted by `VALUES ?g_i`, which `?g_i`, always bound by the pattern, joins with: the same
+ * solutions as `FILTER(?g_i IN (…))`, but each graph is looked up instead of every match of the pattern being
+ * tested (9.7 s down to 0.1 s for a second stage over FedShop's 200 sources). The other restrictions stay filters,
+ * which Comunica evaluates faster on some queries and slower on others.
  */
 function pattern(operation: Algebra.Pattern, context: IContext): string {
   const { analysis, rewriting, occurrences, projected } = context;
@@ -108,14 +113,11 @@ function pattern(operation: Algebra.Pattern, context: IContext): string {
   const graph = `?${graphVariable(index)}`;
   const rendered = triple(operation, index, rewriting);
   const graphs = rewriting.graphs?.(index);
-  const restrictions: [string, string[]][] = [
-    ...graphs === undefined ? [] : <[string, string[]][]> [[ graphVariable(index), graphs.map(iri => `<${iri}>`) ]],
-    ...rewriting.restrictions?.(index) ?? [],
-  ];
-  const filters = restrictions.map(([ variable, terms ]) => terms.length === 0 ?
+  const values = graphs === undefined ? [] : [ `VALUES ${graph} { ${graphs.map(iri => `<${iri}>`).join(' ')} }` ];
+  const filters = (rewriting.restrictions?.(index) ?? []).map(([ variable, terms ]) => terms.length === 0 ?
     'FILTER(false)' :
     `FILTER(?${variable} IN (${terms.join(', ')}))`);
-  const body = [ `GRAPH ${graph} { ${rendered.join(' ')} }`, ...filters ].join(' ');
+  const body = [ ...values, `GRAPH ${graph} { ${rendered.join(' ')} }`, ...filters ].join(' ');
   const variables = [ graphVariable(index), ...variablesOf(rendered) ];
   const kept = variables.filter(name => projected.has(name) || occurrences.get(name) !== 1 ||
     name === graphVariable(index));

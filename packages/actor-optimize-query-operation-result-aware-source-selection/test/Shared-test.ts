@@ -77,10 +77,21 @@ describe('summaryQuery', () => {
       restrictions: pattern => pattern === 1 ? [[ 'b', []]] : [],
     }, [ 'b' ]);
     expect(query).toBe('SELECT DISTINCT ?__g0 ?__g1 ?__g2 ?__g3 ?b WHERE { { { ' +
-      '{ GRAPH ?__g0 { ?x <http://xmlns.com/foaf/0.1/name> "a" } FILTER(?__g0 IN (<http://e1/>)) } } ' +
+      '{ VALUES ?__g0 { <http://e1/> } GRAPH ?__g0 { ?x <http://xmlns.com/foaf/0.1/name> "a" } } } ' +
       '{ { { GRAPH ?__g1 { ?x <http://xmlns.com/foaf/0.1/age> ?b } FILTER(false) } } UNION ' +
       '{ { SELECT DISTINCT ?__g2 ?x WHERE { GRAPH ?__g2 { ?x <http://xmlns.com/foaf/0.1/knows> ?c } } } } } } ' +
       'OPTIONAL { { SELECT DISTINCT ?__g3 ?x WHERE { GRAPH ?__g3 { ?x <http://example.org/hobby> ?d } } } } }');
+  });
+
+  it('restricts a pattern to no graph with an empty VALUES, before its other restrictions', () => {
+    const operation = parse(`${PREFIXES} SELECT ?b WHERE { ?x foaf:age ?b }`);
+    const query = summaryQuery(operation, analyzed(operation), {
+      term: term => sparqlTerm(term),
+      graphs: () => [],
+      restrictions: () => [[ 'b', [ '1', '2' ]]],
+    }, [ 'b' ]);
+    expect(query).toBe('SELECT DISTINCT ?__g0 ?b WHERE { { SELECT DISTINCT ?__g0 ?b WHERE { VALUES ?__g0 {  } ' +
+      'GRAPH ?__g0 { ?x <http://xmlns.com/foaf/0.1/age> ?b } FILTER(?b IN (1, 2)) } } }');
   });
 });
 
