@@ -14,6 +14,13 @@ export class QueryAnalysis {
   /** The triple patterns, in depth-first order; a pattern is identified by its index. */
   public readonly patterns: Algebra.Pattern[] = [];
   public readonly mandatory: boolean[] = [];
+  /**
+   * The block of each pattern. A union branch and the right operand of a left join open a child block, so that a
+   * solution matching a pattern also matches every pattern of its block and of the enclosing blocks.
+   */
+  public readonly blocks: number[] = [];
+  /** The parent of each block, the root block 0 having none (-1). */
+  public readonly parents: number[] = [ -1 ];
   private readonly indexes = new Map<Algebra.Operation, number>();
 
   private constructor() {}
@@ -24,7 +31,7 @@ export class QueryAnalysis {
    */
   public static analyze(operation: Algebra.Operation): Result<QueryAnalysis, string> {
     const analysis = new QueryAnalysis();
-    const unsupported = analysis.visit(operation, true, true);
+    const unsupported = analysis.visit(operation, true, true, 0);
     return unsupported === undefined ? result(analysis) : error(unsupported);
   }
 
@@ -34,6 +41,16 @@ export class QueryAnalysis {
       throw new Error('unknown pattern');
     }
     return index;
+  }
+
+  /** Whether every solution matching a pattern of block \`inner\` also matches the patterns of block \`outer\`. */
+  public encloses(outer: number, inner: number): boolean {
+    for (let block = inner; block !== -1; block = this.parents[block]) {
+      if (block === outer) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -64,39 +81,43 @@ export class QueryAnalysis {
    * @param mandatory Whether the operation is outside every right operand of a left join.
    * @param modifiers Whether every ancestor is a solution modifier, so that a projection or a grouping can be
    *                  ignored: a nested one hides variables, which ignoring it would wrongly join.
+   * @param block The block of the operation.
    */
-  private visit(operation: Algebra.Operation, mandatory: boolean, modifiers: boolean): string | undefined {
+  private visit(operation: Algebra.Operation, mandatory: boolean, modifiers: boolean, block: number):
+  string | undefined {
     switch (operation.type) {
       case Algebra.Types.PATTERN:
-        return this.addPattern(<Algebra.Pattern> operation, mandatory);
+        return this.addPattern(<Algebra.Pattern> operation, mandatory, block);
       case Algebra.Types.BGP:
-        return first((<Algebra.Bgp> operation).patterns, pattern => this.addPattern(pattern, mandatory));
+        return first((<Algebra.Bgp> operation).patterns, pattern => this.addPattern(pattern, mandatory, block));
       case Algebra.Types.JOIN:
+        return first((<Algebra.Multi> operation).input, input => this.visit(input, mandatory, false, block));
       case Algebra.Types.UNION:
-        return first((<Algebra.Multi> operation).input, input => this.visit(input, mandatory, false));
+        return first((<Algebra.Multi> operation).input, input =>
+          this.visit(input, mandatory, false, this.child(block)));
       case Algebra.Types.LEFT_JOIN: {
         const leftJoin = <Algebra.LeftJoin> operation;
         return (leftJoin.expression === undefined ? undefined : unsupportedExpression(leftJoin.expression)) ??
-          this.visit(leftJoin.input[0], mandatory, false) ??
-          this.visit(leftJoin.input[1], false, false);
+          this.visit(leftJoin.input[0], mandatory, false, block) ??
+          this.visit(leftJoin.input[1], false, false, this.child(block));
       }
       case Algebra.Types.FILTER:
         return unsupportedExpression((<Algebra.Filter> operation).expression) ??
-          this.visit((<Algebra.Filter> operation).input, mandatory, modifiers);
+          this.visit((<Algebra.Filter> operation).input, mandatory, modifiers, block);
       case Algebra.Types.EXTEND:
         return unsupportedExpression((<Algebra.Extend> operation).expression) ??
-          this.visit((<Algebra.Extend> operation).input, mandatory, modifiers);
+          this.visit((<Algebra.Extend> operation).input, mandatory, modifiers, block);
       case Algebra.Types.ORDER_BY:
         return first((<Algebra.OrderBy> operation).expressions, expression => unsupportedExpression(expression)) ??
-          this.visit((<Algebra.OrderBy> operation).input, mandatory, modifiers);
+          this.visit((<Algebra.OrderBy> operation).input, mandatory, modifiers, block);
       case Algebra.Types.DISTINCT:
       case Algebra.Types.REDUCED:
       case Algebra.Types.SLICE:
-        return this.visit((<Algebra.Single> operation).input, mandatory, modifiers);
+        return this.visit((<Algebra.Single> operation).input, mandatory, modifiers, block);
       case Algebra.Types.PROJECT:
       case Algebra.Types.GROUP:
         return modifiers ?
-          this.visit((<Algebra.Single> operation).input, mandatory, modifiers) :
+          this.visit((<Algebra.Single> operation).input, mandatory, modifiers, block) :
           `nested ${operation.type}`;
       case Algebra.Types.VALUES:
         return undefined;
@@ -105,7 +126,13 @@ export class QueryAnalysis {
     }
   }
 
-  private addPattern(pattern: Algebra.Pattern, mandatory: boolean): string | undefined {
+  /** A new block, child of \`parent\`. */
+  private child(parent: number): number {
+    this.parents.push(parent);
+    return this.parents.length - 1;
+  }
+
+  private addPattern(pattern: Algebra.Pattern, mandatory: boolean, block: number): string | undefined {
     if (pattern.graph.termType !== 'DefaultGraph') {
       return 'named graph';
     }
@@ -115,6 +142,7 @@ export class QueryAnalysis {
     this.indexes.set(pattern, this.patterns.length);
     this.patterns.push(pattern);
     this.mandatory.push(mandatory);
+    this.blocks.push(block);
     return undefined;
   }
 }

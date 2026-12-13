@@ -40,8 +40,9 @@ interface Occurrence {
 
 /**
  * The rewritten query `Q'` (paper, §"Shape-aware source selection"): every constant `c` in subject or object
- * position becomes a variable `x_c`; every variable (including `x_c`) that never occurs in subject position
- * becomes a fresh variable at each of its object occurrences; filters are removed by the summary query.
+ * position becomes a variable `x_c`; every object occurrence of a variable (including `x_c`) becomes a fresh variable
+ * when the variable is never a subject, or when it is not a subject in the block of the occurrence or an enclosing
+ * one (\`QueryAnalysis.blocks\`) and has another such occurrence; filters are removed by the summary query.
  */
 export class Rewriting {
   /** The variable of `Q'` at each (pattern, position), or undefined for a constant predicate. */
@@ -70,7 +71,28 @@ export class Rewriting {
       }
       return `c${constantIds.get(id)}`;
     };
-    const subjects = new Set(analysis.patterns.map(pattern => key(pattern.subject, 'subject')));
+    // An object occurrence of a term is *covered* when the term is a subject in the block of the occurrence or an
+    // enclosing one: every solution matching the occurrence then matches a pattern with the term as subject, whose
+    // region the object contains. The uncovered occurrences of a term that is a subject elsewhere (in an OPTIONAL
+    // operand or another UNION branch) may bind a literal, represented by different identifiers in different
+    // patterns, so they are split when there are at least two of them; a single one is kept, joining the patterns
+    // where the term is a subject.
+    const subjectBlocks = new Map<string, number[]>();
+    for (const [ index, pattern ] of analysis.patterns.entries()) {
+      const id = key(pattern.subject, 'subject')!;
+      subjectBlocks.set(id, [ ...subjectBlocks.get(id) ?? [], analysis.blocks[index] ]);
+    }
+    const covered = (id: string, index: number): boolean => (subjectBlocks.get(id) ?? [])
+      .some(block => analysis.encloses(block, analysis.blocks[index]));
+    const uncovered = new Map<string, number>();
+    for (const [ index, pattern ] of analysis.patterns.entries()) {
+      const id = key(pattern.object, 'object');
+      if (id !== undefined && !covered(id, index)) {
+        uncovered.set(id, (uncovered.get(id) ?? 0) + 1);
+      }
+    }
+    const isSubject = (id: string, index: number): boolean => subjectBlocks.has(id) &&
+      (covered(id, index) || uncovered.get(id) === 1);
     for (const [ index, pattern ] of analysis.patterns.entries()) {
       for (const [ position, term ] of <[Position, RDF.Term][]> [
         [ 'subject', pattern.subject ],
@@ -82,7 +104,7 @@ export class Rewriting {
           continue;
         }
         const base = id.startsWith('v') ? id.slice(1) : `__c${id.slice(1)}`;
-        const name = position === 'object' && !subjects.has(id) ? `__o${index}` : base;
+        const name = position === 'object' && !isSubject(id, index) ? `__o${index}` : base;
         this.names.set(`${index} ${position}`, name);
         const occurrence = { name, pattern: index };
         if (id.startsWith('v')) {

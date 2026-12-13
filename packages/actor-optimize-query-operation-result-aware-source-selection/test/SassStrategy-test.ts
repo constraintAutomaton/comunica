@@ -76,6 +76,44 @@ describe('Rewriting', () => {
   });
 });
 
+describe('Rewriting with blocks', () => {
+  function names(query: string, patterns: number): (string | undefined)[][] {
+    const rewriting = new Rewriting(analyzed(parse(`${PREFIXES} SELECT * WHERE { ${query} }`)));
+    return Array.from({ length: patterns }, (_, pattern) => pattern).map(pattern => [ 'subject', 'object' ]
+      .map(position => rewriting.names.get(`${pattern} ${position}`)));
+  }
+
+  it('splits the objects of a variable that is a subject only in an OPTIONAL operand', () => {
+    expect(names('?a foaf:name ?y . ?b foaf:givenName ?y OPTIONAL { ?y foaf:knows ?z }', 3)).toEqual([
+      [ 'a', '__o0' ],
+      [ 'b', '__o1' ],
+      [ 'y', '__o2' ],
+    ]);
+  });
+
+  it('splits the objects of a variable that is a subject only in another UNION branch', () => {
+    expect(names('{ ?a foaf:name ?y . ?b foaf:givenName ?y } UNION { ?y foaf:knows ?z }', 3)).toEqual([
+      [ 'a', '__o0' ],
+      [ 'b', '__o1' ],
+      [ 'y', '__o2' ],
+    ]);
+  });
+
+  it('keeps a single uncovered object of a variable that is a subject in an OPTIONAL operand', () => {
+    expect(names('?a foaf:knows ?y OPTIONAL { ?y foaf:knows ?z }', 2)).toEqual([
+      [ 'a', 'y' ],
+      [ 'y', '__o1' ],
+    ]);
+  });
+
+  it('keeps an object in an OPTIONAL operand whose variable is a subject in an enclosing block', () => {
+    expect(names('?y foaf:knows ?z OPTIONAL { ?a foaf:knows ?y }', 2)).toEqual([
+      [ 'y', '__o0' ],
+      [ 'a', 'y' ],
+    ]);
+  });
+});
+
 describe('SassStrategy on the running example', () => {
   it('sends a user query to e1', async() => {
     expect((await select('SELECT * WHERE { ?x foaf:age ?a . ?x a ex:User }')).assignments).toEqual([[ 0, 0 ]]);
