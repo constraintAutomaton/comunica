@@ -3,6 +3,7 @@ import type { Algebra } from '@comunica/utils-algebra';
 import type * as RDF from '@rdfjs/types';
 import type { SafePromise } from 'result-interface';
 import { isError, result } from 'result-interface';
+import type { Granularity } from 'shex_to_summary';
 import { summarizeIri } from 'shex_to_summary';
 import type { ISourceSelection, ISourceSelectionStrategy } from './ISourceSelectionStrategy';
 import { assignmentKey, sourceIndexes } from './ISourceSelectionStrategy';
@@ -35,6 +36,7 @@ export class FedUpStrategy implements ISourceSelectionStrategy {
     private readonly summaryPath: string,
     private readonly trace = false,
     private readonly ask = true,
+    private readonly granularity: Granularity = 'authority',
   ) {}
 
   public async select(
@@ -55,7 +57,7 @@ export class FedUpStrategy implements ISourceSelectionStrategy {
       await askPatterns(analysis, sources, context) :
         { asked: new Map<number, string[]>(), errors: 0 };
     const query = summaryQuery(operation, analysis, {
-      term: (term, position) => position === 'predicate' ? sparqlTerm(term) : summarizedTerm(term),
+      term: (term, position) => position === 'predicate' ? sparqlTerm(term) : summarizedTerm(term, this.granularity),
       graphs: pattern => asked.get(pattern),
     });
     // The solutions are streamed and only their distinct assignments kept, as FedUP does (`querySummary().forEach`).
@@ -110,12 +112,13 @@ export class FedUpStrategy implements ISourceSelectionStrategy {
 
 /**
  * A subject or object of a pattern, summarized as FedUP's `ModuloOnSuffix(0)` summarizes the data. The IRIs use the
- * `summarizeIri` of shex-to-summary, which builds the summary, so a constant is summarized exactly like the data.
+ * `summarizeIri` of shex-to-summary, which builds the summary, so a constant is summarized exactly like the data,
+ * with the granularity of the summary.
  */
-export function summarizedTerm(term: RDF.Term): string {
+export function summarizedTerm(term: RDF.Term, granularity: Granularity = 'authority'): string {
   switch (term.termType) {
     case 'NamedNode':
-      return `<${summarizeIri(term.value)}>`;
+      return `<${summarizeIri(term.value, granularity)}>`;
     case 'Literal':
       return '"any"';
     default:

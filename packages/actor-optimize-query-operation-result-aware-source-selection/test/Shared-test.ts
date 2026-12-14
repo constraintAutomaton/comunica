@@ -160,6 +160,12 @@ describe('FedUP', () => {
     expect(summarizedTerm(DF.variable('v'))).toBe('?v');
   });
 
+  it('summarizes IRIs by authority, or by authority and first path segment with the path granularity', () => {
+    expect(summarizedTerm(DF.namedNode('http://www.vendor0.fr/g3/Offer12'))).toBe('<http://www.vendor0.fr>');
+    expect(summarizedTerm(DF.namedNode('http://www.vendor0.fr/g3/Offer12'), 'path')).toBe('<http://www.vendor0.fr/g3>');
+    expect(summarizedTerm(DF.namedNode('http://www.vendor0.fr/Vendor0'), 'path')).toBe('<http://www.vendor0.fr>');
+  });
+
   it('asks about patterns with a variable subject and an IRI object, or the reverse', () => {
     const patterns = analyzed(parse(`${PREFIXES} SELECT * WHERE {
       ?x a ex:User . ex:u foaf:knows ?y . ?x foaf:name "a" . ex:u foaf:knows ex:v . ?x ?p ?y }`)).patterns;

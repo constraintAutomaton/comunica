@@ -69,6 +69,7 @@ export class ActorOptimizeQueryOperationResultAwareSourceSelection
   public readonly conditions: boolean;
   public readonly ask: boolean;
   public readonly plan: string;
+  public readonly granularity: string;
 
   public constructor(args: IActorOptimizeQueryOperationResultAwareSourceSelectionArgs) {
     super(args);
@@ -77,6 +78,7 @@ export class ActorOptimizeQueryOperationResultAwareSourceSelection
     this.conditions = args.conditions;
     this.ask = args.ask;
     this.plan = args.plan;
+    this.granularity = args.granularity;
   }
 
   public override async run(action: IActionOptimizeQueryOperation): Promise<IActorOptimizeQueryOperationOutput> {
@@ -145,7 +147,10 @@ export class ActorOptimizeQueryOperationResultAwareSourceSelection
   public createStrategy(summary: string, trace: boolean): Result<ISourceSelectionStrategy> {
     switch (this.strategy) {
       case 'fedup':
-        return result(new FedUpStrategy(summary, trace, this.ask));
+        if (this.granularity !== 'authority' && this.granularity !== 'path') {
+          return error(new Error(`unknown summary granularity ${this.granularity}`));
+        }
+        return result(new FedUpStrategy(summary, trace, this.ask, this.granularity));
       case 'sass':
         return result(new SassStrategy(summary, {
           refine: this.refine,
@@ -187,4 +192,10 @@ export interface IActorOptimizeQueryOperationResultAwareSourceSelectionArgs exte
    * @default {assignments}
    */
   plan: string;
+  /**
+   * FedUP: how its summary summarizes the IRIs, and thus the constants of a query: \`authority\`, as FedUP does, or
+   * \`path\`, by authority and first path segment (the summary built with \`--granularity path\`).
+   * @default {authority}
+   */
+  granularity: string;
 }

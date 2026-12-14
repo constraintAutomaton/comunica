@@ -23,7 +23,11 @@ function source(url: string): IQuerySourceWrapper {
   }};
 }
 
-function actor(strategy = 'sass', plan = 'assignments'): ActorOptimizeQueryOperationResultAwareSourceSelection {
+function actor(
+  strategy = 'sass',
+  plan = 'assignments',
+  granularity = 'authority',
+): ActorOptimizeQueryOperationResultAwareSourceSelection {
   return new ActorOptimizeQueryOperationResultAwareSourceSelection({
     name: 'actor',
     bus: new Bus({ name: 'bus' }),
@@ -32,6 +36,7 @@ function actor(strategy = 'sass', plan = 'assignments'): ActorOptimizeQueryOpera
     conditions: true,
     ask: false,
     plan,
+    granularity,
   });
 }
 
@@ -157,6 +162,9 @@ describe('ActorOptimizeQueryOperationResultAwareSourceSelection', () => {
     expect(actor('fedup').createStrategy('x.nq', false)).toBeResult();
     expect(actor('sass').createStrategy('folder', true)).toBeResult();
     expect(actor('other').createStrategy('x', false)).toBeError(new Error('unknown source selection strategy other'));
+    expect(actor('fedup', 'assignments', 'path').createStrategy('x.nq', false)).toBeResult();
+    expect(actor('fedup', 'assignments', 'other').createStrategy('x.nq', false))
+      .toBeError(new Error('unknown summary granularity other'));
     await expect(run('SELECT * WHERE { ?x foaf:age ?a }', { ...SUMMARY, ...BOTH }, 'other'))
       .rejects.toThrow('unknown source selection strategy other');
   });
