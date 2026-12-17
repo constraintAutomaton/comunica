@@ -1,3 +1,15 @@
+> **This fork (branch `sass`)** adds SCOPE (Shape-Constrained Pruning of Endpoints, `sass` in the code), a source
+> selection over RDF data shapes, and FedUP, the source selection it is compared with. Both are in
+> [`packages/actor-optimize-query-operation-result-aware-source-selection`](packages/actor-optimize-query-operation-result-aware-source-selection),
+> whose README describes the build (with the submodule `external/shex-to-summary`, which builds the summaries) and
+> the engines of the evaluation, one config per engine in its `config/`:
+> `config-sass.json` (SCOPE, with or without the ASK reach in the shape index it is given), `config-sass-s1.json` and
+> `config-sass-s12.json` (its first stages only), `config-sass-fedx.json` (with the plan of FedX), `config-fedup.json`,
+> `config-fedup-fedx.json`, and `config-fedup-path.json` (FedUP with its summary by path). The experiments run them
+> with the runner of
+> [infrastructure-shape-aware-large-rdf-bench](https://github.com/shape-federated-queries/infrastructure-shape-aware-large-rdf-bench)
+> (branch `shexer-lite`), which builds this fork at the commit each run records.
+
 <p align="center">
   <a href="https://comunica.dev/">
     <img alt="Comunica" src="https://comunica.dev/img/comunica_red.svg" width="200">
